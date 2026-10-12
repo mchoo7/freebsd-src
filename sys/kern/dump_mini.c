@@ -35,12 +35,10 @@
 #include <vm/vm_param.h>
 #include <vm/vm_dumpset.h>
 
-#include <machine/md_var.h>
-
 #if MINIDUMP_PAGE_TRACKING == 1
 
 int
-minidumpsys(struct dumperinfo *di, bool livedump)
+dump_mini(struct dumperinfo *di, bool livedump)
 {
 	struct minidumpstate state;
 	struct msgbuf mb_copy;
@@ -51,7 +49,7 @@ minidumpsys(struct dumperinfo *di, bool livedump)
 		KASSERT(!dumping, ("live dump invoked from incorrect context"));
 
 		/*
-		 * Before invoking cpu_minidumpsys() on the live system, we
+		 * Before invoking dump_mini_machdep() on the live system, we
 		 * must snapshot some required global state: the message
 		 * buffer, and the page dump bitset. They may be modified at
 		 * any moment, so for the sake of the live dump it is best to
@@ -101,7 +99,7 @@ minidumpsys(struct dumperinfo *di, bool livedump)
 		state.dump_bitset = vm_page_dump;
 	}
 
-	error = cpu_minidumpsys(di, &state);
+	error = dump_mini_machdep(di, &state);
 	if (livedump) {
 		free(msg_ptr, M_TEMP);
 		BITSET_FREE(state.dump_bitset, M_TEMP);

@@ -51,7 +51,7 @@ SYSCTL_INT(_debug, OID_AUTO, minidump, CTLFLAG_RWTUN, &do_minidump, 0,
     "Enable mini crash dumps");
 
 void
-dumpsys_wbinv_all(void)
+dump_full_wbinv_all(void)
 {
 
 	/*
@@ -64,7 +64,7 @@ dumpsys_wbinv_all(void)
 }
 
 void
-dumpsys_map_chunk(vm_paddr_t pa, size_t chunk, void **va)
+dump_full_map_chunk(vm_paddr_t pa, size_t chunk, void **va)
 {
 	vm_paddr_t a;
 	int i;
@@ -79,7 +79,7 @@ dumpsys_map_chunk(vm_paddr_t pa, size_t chunk, void **va)
  * Add a header to be used by libkvm to get the va to pa delta
  */
 int
-dumpsys_write_aux_headers(struct dumperinfo *di)
+dump_full_write_aux_headers(struct dumperinfo *di)
 {
 	Elf_Phdr phdr;
 	int error;
@@ -94,6 +94,6 @@ dumpsys_write_aux_headers(struct dumperinfo *di)
 	phdr.p_memsz = 0;
 	phdr.p_align = PAGE_SIZE;
 
-	error = dumpsys_buf_write(di, (char*)&phdr, sizeof(phdr));
+	error = dump_full_buf_write(di, (char*)&phdr, sizeof(phdr));
 	return (error);
 }

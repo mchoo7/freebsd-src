@@ -47,7 +47,7 @@ SYSCTL_INT(_debug, OID_AUTO, minidump, CTLFLAG_RWTUN, &do_minidump, 0,
     "Enable mini crash dumps");
 
 void
-dumpsys_map_chunk(vm_paddr_t pa, size_t chunk, void **va)
+dump_full_map_chunk(vm_paddr_t pa, size_t chunk, void **va)
 {
 	int i;
 	vm_paddr_t a;
@@ -59,7 +59,7 @@ dumpsys_map_chunk(vm_paddr_t pa, size_t chunk, void **va)
 }
 
 int
-dumpsys_write_aux_headers(struct dumperinfo *di)
+dump_full_write_aux_headers(struct dumperinfo *di)
 {
 	Elf_Phdr phdr;
 
@@ -72,5 +72,5 @@ dumpsys_write_aux_headers(struct dumperinfo *di)
 	phdr.p_memsz = 0;
 	phdr.p_align = KERNLOAD;
 
-	return (dumpsys_buf_write(di, (char *)&phdr, sizeof(phdr)));
+	return (dump_full_buf_write(di, (char *)&phdr, sizeof(phdr)));
 }

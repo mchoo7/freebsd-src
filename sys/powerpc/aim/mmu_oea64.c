@@ -3228,7 +3228,7 @@ moea64_dumpsys_map(vm_paddr_t pa, size_t sz, void **va)
 	*va = (void *)(uintptr_t)pa;
 }
 
-extern struct dump_pa dump_map[PHYS_AVAIL_SZ + 1];
+extern struct dump_pa dump_ranges[PHYS_AVAIL_SZ + 1];
 
 void
 moea64_scan_init(void)
@@ -3238,30 +3238,30 @@ moea64_scan_init(void)
 	int i;
 
 	if (!do_minidump) {
-		/* Initialize phys. segments for dumpsys(). */
-		memset(&dump_map, 0, sizeof(dump_map));
+		/* Initialize phys. segments for dump(). */
+		memset(&dump_ranges, 0, sizeof(dump_ranges));
 		mem_regions(&pregions, &pregions_sz, &regions, &regions_sz);
 		for (i = 0; i < pregions_sz; i++) {
-			dump_map[i].pa_start = pregions[i].mr_start;
-			dump_map[i].pa_size = pregions[i].mr_size;
+			dump_ranges[i].pa_start = pregions[i].mr_start;
+			dump_ranges[i].pa_size = pregions[i].mr_size;
 		}
 		return;
 	}
 
 	/* Virtual segments for minidumps: */
-	memset(&dump_map, 0, sizeof(dump_map));
+	memset(&dump_ranges, 0, sizeof(dump_ranges));
 
 	/* 1st: kernel .data and .bss. */
-	dump_map[0].pa_start = trunc_page((uintptr_t)_etext);
-	dump_map[0].pa_size = round_page((uintptr_t)_end) -
-	    dump_map[0].pa_start;
+	dump_ranges[0].pa_start = trunc_page((uintptr_t)_etext);
+	dump_ranges[0].pa_size = round_page((uintptr_t)_end) -
+	    dump_ranges[0].pa_start;
 
 	/* 2nd: msgbuf and tables (see pmap_bootstrap()). */
-	dump_map[1].pa_start = (vm_paddr_t)(uintptr_t)msgbufp->msg_ptr;
-	dump_map[1].pa_size = round_page(msgbufp->msg_size);
+	dump_ranges[1].pa_start = (vm_paddr_t)(uintptr_t)msgbufp->msg_ptr;
+	dump_ranges[1].pa_size = round_page(msgbufp->msg_size);
 
 	/* 3rd: kernel VM. */
-	va = dump_map[1].pa_start + dump_map[1].pa_size;
+	va = dump_ranges[1].pa_start + dump_ranges[1].pa_size;
 	/* Find start of next chunk (from va). */
 	while (va < virtual_end) {
 		/* Don't dump the buffer cache. */
@@ -3275,7 +3275,7 @@ moea64_scan_init(void)
 		va += PAGE_SIZE;
 	}
 	if (va < virtual_end) {
-		dump_map[2].pa_start = va;
+		dump_ranges[2].pa_start = va;
 		va += PAGE_SIZE;
 		/* Find last page in chunk. */
 		while (va < virtual_end) {
@@ -3287,7 +3287,7 @@ moea64_scan_init(void)
 				break;
 			va += PAGE_SIZE;
 		}
-		dump_map[2].pa_size = va - dump_map[2].pa_start;
+		dump_ranges[2].pa_size = va - dump_ranges[2].pa_start;
 	}
 }
 

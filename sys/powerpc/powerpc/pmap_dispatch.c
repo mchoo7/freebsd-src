@@ -196,6 +196,24 @@ DEFINE_DUMPSYS_IFUNC(size_t, scan_pmap, (struct bitset *));
 DEFINE_DUMPSYS_IFUNC(void *, dump_pmap_init, (unsigned));
 DEFINE_DUMPSYS_IFUNC(void *, dump_pmap, (void *, void *, u_long *));
 
+void
+dump_full_pa_init(void)
+{
+	dumpsys_pa_init();
+}
+
+void
+dump_full_map_chunk(vm_paddr_t pa, size_t len, void **va)
+{
+	dumpsys_map_chunk(pa, len, va);
+}
+
+void
+dump_full_unmap_chunk(vm_paddr_t pa, size_t len, void *va)
+{
+	dumpsys_unmap_chunk(pa, len, va);
+}
+
 /*
  * MMU install routines. Highest priority wins, equal priority also
  * overrides allowing last-set to win.

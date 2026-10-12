@@ -130,7 +130,7 @@ blk_write(struct dumperinfo *di, char *ptr, vm_paddr_t pa, size_t sz)
 		if (len > sz)
 			len = sz;
 
-		dumpsys_pb_progress(len);
+		dump_pb_update(len);
 
 		if (ptr) {
 			error = dump_append(di, ptr, len);
@@ -188,7 +188,7 @@ dump_pmap(struct dumperinfo *di)
 }
 
 int
-cpu_minidumpsys(struct dumperinfo *di, const struct minidumpstate *state)
+dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
 	vm_paddr_t pa;
 	int error, retry_count;
@@ -223,7 +223,7 @@ retry:
 		else
 			vm_page_dump_drop(state->dump_bitset, pa);
 	}
-	dumpsys_pb_init(dumpsize);
+	dump_pb_init(dumpsize);
 
 	/* Initialize mdhdr */
 	bzero(&mdhdr, sizeof(mdhdr));

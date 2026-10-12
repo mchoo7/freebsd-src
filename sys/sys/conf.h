@@ -371,8 +371,8 @@ extern bool dumped_core;	/* system successfully dumped kernel core */
  * Save registers for later extraction from a kernel dump.
  *
  * This must be inlined into the caller, which in turn must be the function that
- * calls (mini)dumpsys().  Otherwise, the saved frame pointer will reference a
- * stack frame that may be clobbered by subsequent function calls.
+ * calls dump() or dump_mini().  Otherwise, the saved frame pointer
+ * will reference a stack frame that may be clobbered by subsequent function calls.
  */
 #define	dump_savectx() do {		\
 	extern struct pcb dumppcb;	\
