@@ -45,6 +45,9 @@ format_init(void *arg __unused)
 }
 SYSINIT(dump_format, SI_SUB_VM, SI_ORDER_ANY, format_init, NULL);
 
+SYSCTL_NODE(_debug, OID_AUTO, dump, CTLFLAG_RW | CTLFLAG_MPSAFE, 0,
+    "Kernel crash dumps");
+
 static int
 set_format(int format)
 {
@@ -69,7 +72,30 @@ sysctl_minidump(SYSCTL_HANDLER_ARGS)
 SYSCTL_PROC(_debug, OID_AUTO, minidump,
     CTLTYPE_INT | CTLFLAG_RWTUN | CTLFLAG_MPSAFE, NULL, 0,
     sysctl_minidump, "I",
-    "Enable mini crash dumps");
+    "Enable mini crash dumps (compatibility alias for debug.dump.format)");
+
+static int
+sysctl_dump_format(SYSCTL_HANDLER_ARGS)
+{
+	char format[16];
+	int error;
+
+	strlcpy(format, dump_format == DUMP_MINI ? "mini" : "full",
+	    sizeof(format));
+	error = sysctl_handle_string(oidp, format, sizeof(format), req);
+	if (error != 0 || req->newptr == NULL)
+		return (error);
+
+	if (strcmp(format, "full") == 0)
+		return (set_format(DUMP_FULL));
+	else if (strcmp(format, "mini") == 0)
+		return (set_format(DUMP_MINI));
+	else
+		return (EINVAL);
+}
+SYSCTL_PROC(_debug_dump, OID_AUTO, format,
+    CTLTYPE_STRING | CTLFLAG_RWTUN | CTLFLAG_MPSAFE, NULL, 0,
+    sysctl_dump_format, "A", "Kernel crash dump format (full or mini)");
 
 int
 dump(struct dumperinfo *di)
