@@ -20,6 +20,7 @@ arm/arm/db_trace.c		optional	ddb
 arm/arm/debug_monitor.c		optional	ddb | gdb
 arm/arm/disassem.c		optional	ddb
 arm/arm/dump_full_machdep.c		standard
+arm/arm/dump_machdep.c		standard
 arm/arm/dump_mini_machdep.c	standard
 arm/arm/elf_machdep.c		standard
 arm/arm/elf_note.S		standard

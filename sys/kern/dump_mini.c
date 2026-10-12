@@ -25,17 +25,18 @@
  */
 
 #include <sys/param.h>
+#include <sys/kerneldump.h>
+
+#include <vm/vm_param.h>
+
+#if MINIDUMP_PAGE_TRACKING == 1
 #include <sys/systm.h>
 #include <sys/conf.h>
-#include <sys/kerneldump.h>
 #include <sys/malloc.h>
 #include <sys/msgbuf.h>
 
 #include <vm/vm.h>
-#include <vm/vm_param.h>
 #include <vm/vm_dumpset.h>
-
-#if MINIDUMP_PAGE_TRACKING == 1
 
 int
 dump_mini(struct dumperinfo *di, bool livedump)
@@ -106,5 +107,14 @@ dump_mini(struct dumperinfo *di, bool livedump)
 	}
 
 	return (error);
+}
+#else
+int
+dump_mini(struct dumperinfo *di, bool livedump)
+{
+	/* 32-bit PowerPC uses the full writer for legacy minidumps. */
+	if (livedump)
+		return (EOPNOTSUPP);
+	return (dump_full(di));
 }
 #endif /* MINIDUMP_PAGE_TRACKING == 1 */

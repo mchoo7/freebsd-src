@@ -2786,7 +2786,7 @@ moea_dump_ranges_init(void)
 	vm_offset_t va;
 	int i;
 
-	if (!do_minidump) {
+	if (dump_format == DUMP_FULL) {
 		/* Initialize phys. segments for dump(). */
 		memset(&dump_ranges, 0, sizeof(dump_ranges));
 		mem_regions(&pregions, &pregions_sz, &regions, &regions_sz);

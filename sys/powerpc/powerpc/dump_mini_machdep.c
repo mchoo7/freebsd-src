@@ -24,9 +24,11 @@
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include <sys/types.h>
 #include <sys/param.h>
 
+#include <vm/vm_param.h>
+
+#if MINIDUMP_PAGE_TRACKING == 1
 #include <sys/cons.h>
 #include <sys/kerneldump.h>
 #include <sys/msgbuf.h>
@@ -34,7 +36,7 @@
 #include <sys/sysctl.h>
 
 #include <vm/vm.h>
-#include <vm/vm_param.h>
+#include <vm/vm_extern.h>
 #include <vm/vm_page.h>
 #include <vm/vm_phys.h>
 #include <vm/vm_dumpset.h>
@@ -336,3 +338,5 @@ dump_total(const char *id, size_t sz)
 		id, sz, total, dumptotal);
 }
 #endif
+
+#endif /* MINIDUMP_PAGE_TRACKING == 1 */

@@ -140,6 +140,14 @@ struct minidumpstate {
 
 /* Shared dump functions */
 int dump(struct dumperinfo *);
+
+enum dump_format {
+	DUMP_FULL,
+	DUMP_MINI,
+};
+extern int dump_format;
+bool dump_pmap_supported(void);
+
 void dump_pb_init(uint64_t);
 void dump_pb_update(size_t);
 
@@ -156,8 +164,6 @@ int dump_full_buf_write(struct dumperinfo *, char *, size_t);
 /* Minidump */
 int dump_mini(struct dumperinfo *, bool);
 int dump_mini_machdep(struct dumperinfo *, const struct minidumpstate *);
-
-extern int do_minidump;
 
 int livedump_start(int, int, uint8_t);
 int livedump_start_vnode(struct vnode *, int, uint8_t);

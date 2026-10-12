@@ -27,11 +27,28 @@
  */
 
 #include <sys/param.h>
-#include <sys/systm.h>
-#include <sys/conf.h>
 #include <sys/kerneldump.h>
-#include <sys/sysctl.h>
 
-int do_minidump = 1;
-SYSCTL_INT(_debug, OID_AUTO, minidump, CTLFLAG_RWTUN, &do_minidump, 0,
-    "Enable mini crash dumps");
+#include <vm/vm.h>
+#include <vm/vm_extern.h>
+#include <vm/vm_param.h>
+#include <vm/pmap.h>
+
+#include <machine/dump.h>
+#include <machine/mmuvar.h>
+
+bool
+dump_pmap_supported(void)
+{
+	if (mmu_obj == NULL)
+		return (false);
+
+#if MINIDUMP_PAGE_TRACKING == 1
+	return (PMAP_RESOLVE_FUNC(dump_pmap_scan) != NULL &&
+	    PMAP_RESOLVE_FUNC(dump_pmap_iter_init) != NULL &&
+	    PMAP_RESOLVE_FUNC(dump_pmap_next) != NULL);
+#else
+	/* The legacy reduced dump walks mapped ranges. */
+	return (true);
+#endif
+}
