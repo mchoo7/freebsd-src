@@ -140,6 +140,7 @@ struct minidumpstate {
 
 int minidumpsys(struct dumperinfo *, bool);
 int dumpsys_generic(struct dumperinfo *);
+int dumpsys_full(struct dumperinfo *);
 
 void dumpsys_map_chunk(vm_paddr_t, size_t, void **);
 typedef int dumpsys_callback_t(struct dump_pa *, int, void *);
