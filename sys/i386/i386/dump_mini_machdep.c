@@ -48,9 +48,8 @@
 CTASSERT(sizeof(struct kerneldumpheader) == 512);
 
 int
-cpu_minidumpsys(struct dumperinfo *di, const struct minidumpstate *state)
+dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
-
-	return (pae_mode ? cpu_minidumpsys_pae(di, state) :
-	    cpu_minidumpsys_nopae(di, state));
+	return (pae_mode ? dump_mini_machdep_pae(di, state) :
+	    dump_mini_machdep_nopae(di, state));
 }

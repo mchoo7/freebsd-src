@@ -35,18 +35,16 @@
 #include <machine/dump.h>
 
 int
-dumpsys_generic(struct dumperinfo *di)
+dump(struct dumperinfo *di)
 {
 #if MINIDUMP_PAGE_TRACKING == 1
 	if (do_minidump)
-		return (minidumpsys(di, false));
+		return (dump_mini(di, false));
 #endif
-	return (dumpsys_full(di));
+	return (dump_full(di));
 }
 
-#if MINIDUMP_PAGE_TRACKING == 1
-
-/* Minidump progress bar */
+/* Dump progress bar. */
 static struct {
 	const int min_per;
 	const int max_per;
@@ -65,18 +63,18 @@ static struct {
 	{ 100, 100, false},
 };
 
-static uint64_t dumpsys_pb_size;
-static uint64_t dumpsys_pb_remaining;
-static uint64_t dumpsys_pb_check;
+static uint64_t dump_pb_size;
+static uint64_t dump_pb_remaining;
+static uint64_t dump_pb_check;
 
 /* Reset the progress bar for a dump of dumpsize. */
 void
-dumpsys_pb_init(uint64_t dumpsize)
+dump_pb_init(uint64_t dumpsize)
 {
 	int i;
 
-	dumpsys_pb_size = dumpsys_pb_remaining = dumpsize;
-	dumpsys_pb_check = 0;
+	dump_pb_size = dump_pb_remaining = dumpsize;
+	dump_pb_check = 0;
 
 	for (i = 0; i < nitems(progress_track); i++)
 		progress_track[i].visited = false;
@@ -87,23 +85,23 @@ dumpsys_pb_init(uint64_t dumpsize)
  * Check and print the progress percentage.
  */
 void
-dumpsys_pb_progress(size_t delta)
+dump_pb_update(size_t delta)
 {
 	int sofar, i;
 
-	dumpsys_pb_remaining -= delta;
-	dumpsys_pb_check += delta;
+	dump_pb_remaining -= delta;
+	dump_pb_check += delta;
 
 	/*
 	 * To save time while dumping, only loop through progress_track
 	 * occasionally.
 	 */
-	if ((dumpsys_pb_check >> DUMPSYS_PB_CHECK_BITS) == 0)
+	if ((dump_pb_check >> DUMP_PB_CHECK_BITS) == 0)
 		return;
 	else
-		dumpsys_pb_check &= (1 << DUMPSYS_PB_CHECK_BITS) - 1;
+		dump_pb_check &= (1 << DUMP_PB_CHECK_BITS) - 1;
 
-	sofar = 100 - ((dumpsys_pb_remaining * 100) / dumpsys_pb_size);
+	sofar = 100 - ((dump_pb_remaining * 100) / dump_pb_size);
 	for (i = 0; i < nitems(progress_track); i++) {
 		if (sofar < progress_track[i].min_per ||
 		    sofar > progress_track[i].max_per)
@@ -115,4 +113,3 @@ dumpsys_pb_progress(size_t delta)
 		break;
 	}
 }
-#endif /* MINIDUMP_PAGE_TRACKING == 1 */

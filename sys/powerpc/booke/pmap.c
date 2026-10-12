@@ -423,10 +423,10 @@ static struct pmap_funcs mmu_booke_methods = {
 	.change_attr = mmu_booke_change_attr,
 	.decode_kernel_ptr =  mmu_booke_decode_kernel_ptr,
 
-	/* dumpsys() support */
-	.dumpsys_map_chunk = mmu_booke_dumpsys_map,
-	.dumpsys_unmap_chunk = mmu_booke_dumpsys_unmap,
-	.dumpsys_pa_init = mmu_booke_scan_init,
+	/* dump() support */
+	.dump_full_map_chunk = mmu_booke_dumpsys_map,
+	.dump_full_unmap_chunk = mmu_booke_dumpsys_unmap,
+	.dump_full_pa_init = mmu_booke_scan_init,
 };
 
 MMU_DEF(booke_mmu, MMU_TYPE_BOOKE, mmu_booke_methods);
@@ -2176,7 +2176,7 @@ mmu_booke_scan_init(void)
 	int i;
 
 	if (!do_minidump) {
-		/* Initialize phys. segments for dumpsys(). */
+		/* Initialize phys. segments for dump(). */
 		memset(&dump_map, 0, sizeof(dump_map));
 		mem_regions(&physmem_regions, &physmem_regions_sz, &availmem_regions,
 		    &availmem_regions_sz);

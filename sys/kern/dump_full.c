@@ -45,11 +45,11 @@ CTASSERT(sizeof(struct kerneldumpheader) == 512);
 /* Handle buffered writes. */
 static size_t fragsz;
 
-struct dump_pa dump_map[DUMPSYS_MD_PA_NPAIRS];
+struct dump_pa dump_map[DUMP_FULL_MD_PA_NPAIRS];
 
 #if !defined(__powerpc__)
 void
-dumpsys_gen_pa_init(void)
+dump_full_gen_pa_init(void)
 {
 	int n, idx;
 
@@ -65,9 +65,8 @@ dumpsys_gen_pa_init(void)
 #endif
 
 struct dump_pa *
-dumpsys_gen_pa_next(struct dump_pa *mdp)
+dump_full_gen_pa_next(struct dump_pa *mdp)
 {
-
 	if (mdp == NULL)
 		return (&dump_map[0]);
 
@@ -79,27 +78,24 @@ dumpsys_gen_pa_next(struct dump_pa *mdp)
 }
 
 void
-dumpsys_gen_wbinv_all(void)
+dump_full_gen_wbinv_all(void)
 {
-
 }
 
 void
-dumpsys_gen_unmap_chunk(vm_paddr_t pa __unused, size_t chunk __unused,
+dump_full_gen_unmap_chunk(vm_paddr_t pa __unused, size_t chunk __unused,
     void *va __unused)
 {
-
 }
 
 int
-dumpsys_gen_write_aux_headers(struct dumperinfo *di)
+dump_full_gen_write_aux_headers(struct dumperinfo *di)
 {
-
 	return (0);
 }
 
 int
-dumpsys_buf_seek(struct dumperinfo *di, size_t sz)
+dump_full_buf_seek(struct dumperinfo *di, size_t sz)
 {
 	static uint8_t buf[DEV_BSIZE];
 	size_t nbytes;
@@ -120,7 +116,7 @@ dumpsys_buf_seek(struct dumperinfo *di, size_t sz)
 }
 
 int
-dumpsys_buf_write(struct dumperinfo *di, char *ptr, size_t sz)
+dump_full_buf_write(struct dumperinfo *di, char *ptr, size_t sz)
 {
 	size_t len;
 	int error;
@@ -144,7 +140,7 @@ dumpsys_buf_write(struct dumperinfo *di, char *ptr, size_t sz)
 }
 
 int
-dumpsys_buf_flush(struct dumperinfo *di)
+dump_full_buf_flush(struct dumperinfo *di)
 {
 	int error;
 
@@ -160,7 +156,7 @@ CTASSERT(PAGE_SHIFT < 20);
 #define PG2MB(pgs) ((pgs + (1 << (20 - PAGE_SHIFT)) - 1) >> (20 - PAGE_SHIFT))
 
 int
-dumpsys_cb_dumpdata(struct dump_pa *mdp, int seqnr, void *arg)
+dump_full_cb_dumpdata(struct dump_pa *mdp, int seqnr, void *arg)
 {
 	struct dumperinfo *di = (struct dumperinfo*)arg;
 	vm_paddr_t pa;
@@ -182,7 +178,7 @@ dumpsys_cb_dumpdata(struct dump_pa *mdp, int seqnr, void *arg)
 	printf("  chunk %d: %juMB (%ju pages)", seqnr, (uintmax_t)PG2MB(pgs),
 	    (uintmax_t)pgs);
 
-	dumpsys_wbinv_all();
+	dump_full_wbinv_all();
 	while (pgs) {
 		chunk = pgs;
 		if (chunk > maxdumppgs)
@@ -194,11 +190,11 @@ dumpsys_cb_dumpdata(struct dump_pa *mdp, int seqnr, void *arg)
 			counter &= (1 << 24) - 1;
 		}
 
-		dumpsys_map_chunk(pa, chunk, &va);
+		dump_full_map_chunk(pa, chunk, &va);
 		wdog_kern_pat(WD_LASTVAL);
 
 		error = dump_append(di, va, sz);
-		dumpsys_unmap_chunk(pa, chunk, va);
+		dump_full_unmap_chunk(pa, chunk, va);
 		if (error)
 			break;
 		pgs -= chunk;
@@ -216,18 +212,18 @@ dumpsys_cb_dumpdata(struct dump_pa *mdp, int seqnr, void *arg)
 }
 
 int
-dumpsys_foreach_chunk(dumpsys_callback_t cb, void *arg)
+dump_full_foreach_chunk(dump_full_callback_t cb, void *arg)
 {
 	struct dump_pa *mdp;
 	int error, seqnr;
 
 	seqnr = 0;
-	mdp = dumpsys_pa_next(NULL);
+	mdp = dump_full_pa_next(NULL);
 	while (mdp != NULL) {
 		error = (*cb)(mdp, seqnr++, arg);
 		if (error)
 			return (-error);
-		mdp = dumpsys_pa_next(mdp);
+		mdp = dump_full_pa_next(mdp);
 	}
 	return (seqnr);
 }
@@ -248,8 +244,8 @@ cb_dumphdr(struct dump_pa *mdp, int seqnr, void *arg)
 	phdr.p_flags = PF_R;			/* XXX */
 	phdr.p_offset = fileofs;
 #ifdef __powerpc__
-	phdr.p_vaddr = (do_minidump? mdp->pa_start : ~0L);
-	phdr.p_paddr = (do_minidump? ~0L : mdp->pa_start);
+	phdr.p_vaddr = (do_minidump ? mdp->pa_start : ~0L);
+	phdr.p_paddr = (do_minidump ? ~0L : mdp->pa_start);
 #else
 	phdr.p_vaddr = mdp->pa_start;
 	phdr.p_paddr = mdp->pa_start;
@@ -258,7 +254,7 @@ cb_dumphdr(struct dump_pa *mdp, int seqnr, void *arg)
 	phdr.p_memsz = size;
 	phdr.p_align = PAGE_SIZE;
 
-	error = dumpsys_buf_write(di, (char*)&phdr, sizeof(phdr));
+	error = dump_full_buf_write(di, (char*)&phdr, sizeof(phdr));
 	fileofs += phdr.p_filesz;
 	return (error);
 }
@@ -274,7 +270,7 @@ cb_size(struct dump_pa *mdp, int seqnr, void *arg)
 }
 
 int
-dumpsys_full(struct dumperinfo *di)
+dump_full(struct dumperinfo *di)
 {
 	static struct kerneldumpheader kdh;
 	Elf_Ehdr ehdr;
@@ -304,18 +300,18 @@ dumpsys_full(struct dumperinfo *di)
 	ehdr.e_phentsize = sizeof(Elf_Phdr);
 	ehdr.e_shentsize = sizeof(Elf_Shdr);
 
-	dumpsys_pa_init();
+	dump_full_pa_init();
 
 	/* Calculate dump size. */
 	dumpsize = 0L;
-	ehdr.e_phnum = dumpsys_foreach_chunk(cb_size, &dumpsize) +
-	    DUMPSYS_NUM_AUX_HDRS;
+	ehdr.e_phnum = dump_full_foreach_chunk(cb_size, &dumpsize) +
+	    DUMP_FULL_NUM_AUX_HDRS;
 	hdrsz = ehdr.e_phoff + ehdr.e_phnum * ehdr.e_phentsize;
 	fileofs = MD_ALIGN(hdrsz);
 	dumpsize += fileofs;
 	hdrgap = fileofs - roundup2((off_t)hdrsz, di->blocksize);
 
-	dump_init_header(di, &kdh, KERNELDUMPMAGIC, KERNELDUMP_ARCH_VERSION,
+	dump_init_header(di, &kdh, KERNELDUMPMAGIC, DUMP_ARCH_VERSION,
 	    dumpsize);
 
 	error = dump_start(di, &kdh);
@@ -323,21 +319,21 @@ dumpsys_full(struct dumperinfo *di)
 		goto fail;
 
 	printf("Dumping %ju MB (%d chunks)\n", (uintmax_t)dumpsize >> 20,
-	    ehdr.e_phnum - DUMPSYS_NUM_AUX_HDRS);
+	    ehdr.e_phnum - DUMP_FULL_NUM_AUX_HDRS);
 
 	/* Dump ELF header */
-	error = dumpsys_buf_write(di, (char*)&ehdr, sizeof(ehdr));
+	error = dump_full_buf_write(di, (char*)&ehdr, sizeof(ehdr));
 	if (error)
 		goto fail;
 
 	/* Dump program headers */
-	error = dumpsys_foreach_chunk(cb_dumphdr, di);
+	error = dump_full_foreach_chunk(cb_dumphdr, di);
 	if (error < 0)
 		goto fail;
-	error = dumpsys_write_aux_headers(di);
+	error = dump_full_write_aux_headers(di);
 	if (error < 0)
 		goto fail;
-	dumpsys_buf_flush(di);
+	dump_full_buf_flush(di);
 
 	/*
 	 * All headers are written using blocked I/O, so we know the
@@ -345,12 +341,12 @@ dumpsys_full(struct dumperinfo *di)
 	 * in the file to have the segment contents aligned at page
 	 * boundary.
 	 */
-	error = dumpsys_buf_seek(di, (size_t)hdrgap);
+	error = dump_full_buf_seek(di, (size_t)hdrgap);
 	if (error)
 		goto fail;
 
 	/* Dump memory chunks. */
-	error = dumpsys_foreach_chunk(dumpsys_cb_dumpdata, di);
+	error = dump_full_foreach_chunk(dump_full_cb_dumpdata, di);
 	if (error < 0)
 		goto fail;
 
