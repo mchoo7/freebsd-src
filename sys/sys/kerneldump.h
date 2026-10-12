@@ -146,12 +146,11 @@ void dump_pb_update(size_t);
 /* Full dump */
 int dump_full(struct dumperinfo *);
 
+void dump_full_pa_init(void);
+void dump_full_wbinv_all(void);
 void dump_full_map_chunk(vm_paddr_t, size_t, void **);
-void dump_full_gen_pa_init(void);
-struct dump_pa *dump_full_gen_pa_next(struct dump_pa *);
-void dump_full_gen_wbinv_all(void);
-void dump_full_gen_unmap_chunk(vm_paddr_t, size_t, void *);
-int dump_full_gen_write_aux_headers(struct dumperinfo *);
+void dump_full_unmap_chunk(vm_paddr_t, size_t, void *);
+int dump_full_write_aux_headers(struct dumperinfo *);
 int dump_full_buf_write(struct dumperinfo *, char *, size_t);
 
 /* Minidump */

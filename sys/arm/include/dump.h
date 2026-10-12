@@ -34,28 +34,4 @@
 #define	DUMP_FULL_MD_PA_NPAIRS	20
 #define	DUMP_FULL_NUM_AUX_HDRS	1
 
-void dump_full_wbinv_all(void);
-int dump_full_write_aux_headers(struct dumperinfo *di);
-
-static inline void
-dump_full_pa_init(void)
-{
-
-	dump_full_gen_pa_init();
-}
-
-static inline struct dump_pa *
-dump_full_pa_next(struct dump_pa *p)
-{
-
-	return (dump_full_gen_pa_next(p));
-}
-
-static inline void
-dump_full_unmap_chunk(vm_paddr_t pa, size_t s, void *va)
-{
-
-	dump_full_gen_unmap_chunk(pa, s, va);
-}
-
 #endif  /* !_MACHINE_DUMP_H_ */

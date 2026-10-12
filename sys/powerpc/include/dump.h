@@ -38,28 +38,4 @@ size_t dump_pmap_scan(struct bitset *);
 void *dump_pmap_iter_init(unsigned blkpgs);
 void *dump_pmap_next(void *ctx, void *buf, u_long *nbytes);
 
-void dump_full_pa_init(void);
-void dump_full_unmap_chunk(vm_paddr_t, size_t, void *);
-
-static inline struct dump_pa *
-dump_full_pa_next(struct dump_pa *p)
-{
-
-	return (dump_full_gen_pa_next(p));
-}
-
-static inline void
-dump_full_wbinv_all(void)
-{
-
-	dump_full_gen_wbinv_all();
-}
-
-static inline int
-dump_full_write_aux_headers(struct dumperinfo *di)
-{
-
-	return (dump_full_gen_write_aux_headers(di));
-}
-
 #endif  /* !_MACHINE_DUMP_H_ */

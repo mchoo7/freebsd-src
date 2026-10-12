@@ -47,9 +47,8 @@ static size_t fragsz;
 
 struct dump_pa dump_ranges[DUMP_FULL_MD_PA_NPAIRS];
 
-#if !defined(__powerpc__)
-void
-dump_full_gen_pa_init(void)
+__weak_symbol void
+dump_full_pa_init(void)
 {
 	int n, idx;
 
@@ -62,12 +61,10 @@ dump_full_gen_pa_init(void)
 		dump_ranges[n].pa_size = dump_avail[idx + 1] - dump_avail[idx];
 	}
 }
-#endif
 
-struct dump_pa *
-dump_full_gen_pa_next(struct dump_pa *mdp)
+static struct dump_pa *
+dump_full_pa_next(struct dump_pa *mdp)
 {
-
 	if (mdp == NULL)
 		return (&dump_ranges[0]);
 
@@ -78,23 +75,21 @@ dump_full_gen_pa_next(struct dump_pa *mdp)
 	return (mdp);
 }
 
-void
-dump_full_gen_wbinv_all(void)
+/* Optional machine-dependent cache and mapping operations. */
+__weak_symbol void
+dump_full_wbinv_all(void)
 {
-
 }
 
-void
-dump_full_gen_unmap_chunk(vm_paddr_t pa __unused, size_t chunk __unused,
+__weak_symbol void
+dump_full_unmap_chunk(vm_paddr_t pa __unused, size_t chunk __unused,
     void *va __unused)
 {
-
 }
 
-int
-dump_full_gen_write_aux_headers(struct dumperinfo *di)
+__weak_symbol int
+dump_full_write_aux_headers(struct dumperinfo *di)
 {
-
 	return (0);
 }
 
