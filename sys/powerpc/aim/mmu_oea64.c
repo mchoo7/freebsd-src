@@ -3236,7 +3236,7 @@ dump_full_moea64_pa_init(void)
 	vm_offset_t va;
 	int i;
 
-	if (!do_minidump) {
+	if (dump_format == DUMP_FULL) {
 		/* Initialize phys. segments for dump(). */
 		memset(&dump_map, 0, sizeof(dump_map));
 		mem_regions(&pregions, &pregions_sz, &regions, &regions_sz);

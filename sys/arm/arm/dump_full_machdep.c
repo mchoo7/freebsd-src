@@ -32,7 +32,6 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/conf.h>
-#include <sys/sysctl.h>
 #include <sys/kernel.h>
 #include <sys/proc.h>
 #include <sys/kerneldump.h>
@@ -45,10 +44,6 @@
 #include <machine/pcb.h>
 #include <machine/armreg.h>
 #include <machine/vmparam.h>	/* For KERNVIRTADDR */
-
-int do_minidump = 1;
-SYSCTL_INT(_debug, OID_AUTO, minidump, CTLFLAG_RWTUN, &do_minidump, 0,
-    "Enable mini crash dumps");
 
 void
 dump_full_wbinv_all(void)

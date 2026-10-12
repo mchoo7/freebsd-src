@@ -34,6 +34,7 @@
 #include <sys/sysctl.h>
 
 #include <vm/vm.h>
+#include <vm/vm_extern.h>
 #include <vm/vm_param.h>
 #include <vm/vm_page.h>
 #include <vm/vm_phys.h>
@@ -43,7 +44,24 @@
 #include <machine/atomic.h>
 #include <machine/dump.h>
 #include <machine/md_var.h>
+#include <machine/mmuvar.h>
 #include <machine/minidump.h>
+
+bool
+dump_mini_supported(void)
+{
+#if MINIDUMP_PAGE_TRACKING == 1
+	return (mmu_obj != NULL &&
+	    PMAP_RESOLVE_FUNC(dump_mini_scan_pmap) != NULL &&
+	    PMAP_RESOLVE_FUNC(dump_mini_pmap_init) != NULL &&
+	    PMAP_RESOLVE_FUNC(dump_mini_pmap) != NULL);
+#else
+	/* 32-bit PowerPC supports reduced ELF dumps. */
+	return (true);
+#endif
+}
+
+#if MINIDUMP_PAGE_TRACKING == 1
 
 /* Debugging stuff */
 #define	MINIDUMP_DEBUG	0
@@ -336,3 +354,5 @@ dump_total(const char *id, size_t sz)
 		id, sz, total, dumptotal);
 }
 #endif
+
+#endif /* MINIDUMP_PAGE_TRACKING == 1 */

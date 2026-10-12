@@ -138,6 +138,7 @@ struct minidumpstate {
 	struct bitset	*dump_bitset;
 };
 
+bool dump_mini_supported(void);
 int dump_mini_machdep(struct dumperinfo *, const struct minidumpstate *);
 int dump_mini(struct dumperinfo *, bool);
 int dump(struct dumperinfo *);
@@ -160,7 +161,12 @@ int dump_full_gen_write_aux_headers(struct dumperinfo *);
 void dump_pb_init(uint64_t);
 void dump_pb_update(size_t);
 
-extern int do_minidump;
+enum dump_format {
+	DUMP_FULL,
+	DUMP_MINI,
+};
+
+extern int dump_format;
 
 int livedump_start(int, int, uint8_t);
 int livedump_start_vnode(struct vnode *, int, uint8_t);

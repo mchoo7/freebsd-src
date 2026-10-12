@@ -2109,7 +2109,7 @@ mmu_booke_dumpsys_map(vm_paddr_t pa, size_t sz, void **va)
 	vm_size_t gran;
 
 	/* Minidumps are based on virtual memory addresses. */
-	if (do_minidump) {
+	if (dump_format == DUMP_MINI) {
 		*va = (void *)(vm_offset_t)pa;
 		return;
 	}
@@ -2138,7 +2138,7 @@ mmu_booke_dumpsys_unmap(vm_paddr_t pa, size_t sz, void *va)
 
 	/* Minidumps are based on virtual memory addresses. */
 	/* Nothing to do... */
-	if (do_minidump)
+	if (dump_format == DUMP_MINI)
 		return;
 
 	for (i = 0; i < TLB1_ENTRIES; i++) {
@@ -2175,7 +2175,7 @@ mmu_booke_scan_init(void)
 	pte_t *pte;
 	int i;
 
-	if (!do_minidump) {
+	if (dump_format == DUMP_FULL) {
 		/* Initialize phys. segments for dump(). */
 		memset(&dump_map, 0, sizeof(dump_map));
 		mem_regions(&physmem_regions, &physmem_regions_sz, &availmem_regions,

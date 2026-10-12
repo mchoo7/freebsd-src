@@ -52,6 +52,12 @@
 #include <machine/minidump.h>
 #include <machine/vmparam.h>
 
+bool
+dump_mini_supported(void)
+{
+	return (true);
+}
+
 CTASSERT(sizeof(struct kerneldumpheader) == 512);
 
 static struct kerneldumpheader kdh;

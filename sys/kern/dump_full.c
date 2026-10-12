@@ -244,8 +244,8 @@ cb_dumphdr(struct dump_pa *mdp, int seqnr, void *arg)
 	phdr.p_flags = PF_R;			/* XXX */
 	phdr.p_offset = fileofs;
 #ifdef __powerpc__
-	phdr.p_vaddr = (do_minidump ? mdp->pa_start : ~0L);
-	phdr.p_paddr = (do_minidump ? ~0L : mdp->pa_start);
+	phdr.p_vaddr = (dump_format == DUMP_MINI ? mdp->pa_start : ~0L);
+	phdr.p_paddr = (dump_format == DUMP_MINI ? ~0L : mdp->pa_start);
 #else
 	phdr.p_vaddr = mdp->pa_start;
 	phdr.p_paddr = mdp->pa_start;

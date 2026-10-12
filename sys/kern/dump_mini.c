@@ -35,15 +35,17 @@
 #include <vm/vm_param.h>
 #include <vm/vm_dumpset.h>
 
-#if MINIDUMP_PAGE_TRACKING == 1
-
 int
 dump_mini(struct dumperinfo *di, bool livedump)
 {
+#if MINIDUMP_PAGE_TRACKING == 1
 	struct minidumpstate state;
 	struct msgbuf mb_copy;
 	char *msg_ptr;
 	int error;
+
+	if (!dump_mini_supported())
+		return (EOPNOTSUPP);
 
 	if (livedump) {
 		KASSERT(!dumping, ("live dump invoked from incorrect context"));
@@ -106,5 +108,10 @@ dump_mini(struct dumperinfo *di, bool livedump)
 	}
 
 	return (error);
-}
+#else
+	/* 32-bit PowerPC minidumps use the ELF dump path. */
+	if (livedump || !dump_mini_supported())
+		return (EOPNOTSUPP);
+	return (dump_full(di));
 #endif /* MINIDUMP_PAGE_TRACKING == 1 */
+}
