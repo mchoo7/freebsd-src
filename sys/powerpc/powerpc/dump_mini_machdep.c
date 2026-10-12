@@ -173,10 +173,10 @@ dump_pmap(struct dumperinfo *di)
 	u_long nbytes;
 	int error;
 
-	ctx = dumpsys_dump_pmap_init(sizeof(pgbuf) / PAGE_SIZE);
+	ctx = dump_pmap_iter_init(sizeof(pgbuf) / PAGE_SIZE);
 
 	for (;;) {
-		buf = dumpsys_dump_pmap(ctx, pgbuf, &nbytes);
+		buf = dump_pmap_next(ctx, pgbuf, &nbytes);
 		if (buf == NULL)
 			break;
 		error = blk_write(di, buf, 0, nbytes);
@@ -203,7 +203,7 @@ retry:
 	DBG(total = dumptotal = 0;)
 
 	/* Build set of dumpable pages from kernel pmap */
-	pmapsize = dumpsys_scan_pmap(state->dump_bitset);
+	pmapsize = dump_pmap_scan(state->dump_bitset);
 	if (pmapsize % PAGE_SIZE != 0) {
 		printf("pmapsize not page aligned: 0x%x\n", pmapsize);
 		return (EINVAL);

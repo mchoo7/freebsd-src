@@ -493,11 +493,11 @@ static void *mmu_radix_mapdev_attr(vm_paddr_t, vm_size_t, vm_memattr_t);
 static void mmu_radix_unmapdev(void *, vm_size_t);
 static void mmu_radix_kenter_attr(vm_offset_t, vm_paddr_t, vm_memattr_t ma);
 static int mmu_radix_dev_direct_mapped(vm_paddr_t, vm_size_t);
-static void mmu_radix_dumpsys_map(vm_paddr_t pa, size_t sz, void **va);
-static void mmu_radix_scan_init(void);
-static size_t mmu_radix_scan_pmap(struct bitset *dump_bitset);
-static void *mmu_radix_dump_pmap_init(unsigned blkpgs);
-static void *mmu_radix_dump_pmap(void *ctx, void *buf, u_long *nbytes);
+static void mmu_radix_dump_map_chunk(vm_paddr_t pa, size_t sz, void **va);
+static void mmu_radix_dump_ranges_init(void);
+static size_t mmu_radix_dump_pmap_scan(struct bitset *dump_bitset);
+static void *mmu_radix_dump_pmap_iter_init(unsigned blkpgs);
+static void *mmu_radix_dump_pmap_next(void *ctx, void *buf, u_long *nbytes);
 static void	mmu_radix_cpu_bootstrap(int ap);
 static void	mmu_radix_tlbie_all(void);
 
@@ -518,11 +518,11 @@ static struct pmap_funcs mmu_radix_methods = {
 	.unmapdev = mmu_radix_unmapdev,
 	.kenter_attr = mmu_radix_kenter_attr,
 	.dev_direct_mapped = mmu_radix_dev_direct_mapped,
-	.dumpsys_pa_init = mmu_radix_scan_init,
-	.dumpsys_map_chunk = mmu_radix_dumpsys_map,
-	.dumpsys_scan_pmap = mmu_radix_scan_pmap,
-	.dumpsys_dump_pmap_init = mmu_radix_dump_pmap_init,
-	.dumpsys_dump_pmap = mmu_radix_dump_pmap,
+	.dump_ranges_init = mmu_radix_dump_ranges_init,
+	.dump_map_chunk = mmu_radix_dump_map_chunk,
+	.dump_pmap_scan = mmu_radix_dump_pmap_scan,
+	.dump_pmap_iter_init = mmu_radix_dump_pmap_iter_init,
+	.dump_pmap_next = mmu_radix_dump_pmap_next,
 	.page_is_mapped = mmu_radix_page_is_mapped,
 	.ps_enabled = mmu_radix_ps_enabled,
 	.align_superpage = mmu_radix_align_superpage,
@@ -6231,7 +6231,7 @@ mmu_radix_dump_add_leaf(struct bitset *dump_bitset, vm_offset_t va,
 }
 
 static size_t
-mmu_radix_scan_pmap(struct bitset *dump_bitset)
+mmu_radix_dump_pmap_scan(struct bitset *dump_bitset)
 {
 	pt_entry_t *l1, *l2, *l3, *pt;
 	pt_entry_t l1e, l2e, l3e, pte;
@@ -6317,7 +6317,7 @@ struct radix_dump_context {
 static struct radix_dump_context radix_dump_ctx;
 
 static void *
-mmu_radix_dump_pmap_init(unsigned blkpgs)
+mmu_radix_dump_pmap_iter_init(unsigned blkpgs)
 {
 
 	radix_dump_ctx.off = 0;
@@ -6326,7 +6326,7 @@ mmu_radix_dump_pmap_init(unsigned blkpgs)
 }
 
 static void *
-mmu_radix_dump_pmap(void *ctx, void *buf __unused, u_long *nbytes)
+mmu_radix_dump_pmap_next(void *ctx, void *buf __unused, u_long *nbytes)
 {
 	struct radix_dump_context *dctx;
 	void *p;
@@ -6344,7 +6344,7 @@ mmu_radix_dump_pmap(void *ctx, void *buf __unused, u_long *nbytes)
 }
 
 static void
-mmu_radix_scan_init(void)
+mmu_radix_dump_ranges_init(void)
 {
 
 	CTR1(KTR_PMAP, "%s()", __func__);
@@ -6352,7 +6352,7 @@ mmu_radix_scan_init(void)
 }
 
 static void
-mmu_radix_dumpsys_map(vm_paddr_t pa, size_t sz,
+mmu_radix_dump_map_chunk(vm_paddr_t pa, size_t sz,
 	void **va)
 {
 	CTR4(KTR_PMAP, "%s(%#jx, %#zx, %p)", __func__, (uintmax_t)pa, sz, va);

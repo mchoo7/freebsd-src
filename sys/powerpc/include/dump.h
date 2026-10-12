@@ -34,12 +34,9 @@
 #define	DUMP_FULL_NUM_AUX_HDRS	0
 
 /* Crash-time MMU operations. */
-void dumpsys_pa_init(void);
-void dumpsys_map_chunk(vm_paddr_t, size_t, void **);
-void dumpsys_unmap_chunk(vm_paddr_t, size_t, void *);
-size_t dumpsys_scan_pmap(struct bitset *);
-void *dumpsys_dump_pmap_init(unsigned blkpgs);
-void *dumpsys_dump_pmap(void *ctx, void *buf, u_long *nbytes);
+size_t dump_pmap_scan(struct bitset *);
+void *dump_pmap_iter_init(unsigned blkpgs);
+void *dump_pmap_next(void *ctx, void *buf, u_long *nbytes);
 
 void dump_full_pa_init(void);
 void dump_full_unmap_chunk(vm_paddr_t, size_t, void *);

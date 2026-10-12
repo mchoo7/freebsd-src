@@ -346,11 +346,11 @@ static void		mmu_booke_kremove(vm_offset_t);
 static int		mmu_booke_dev_direct_mapped(vm_paddr_t, vm_size_t);
 static void		mmu_booke_sync_icache(pmap_t, vm_offset_t,
     vm_size_t);
-static void		mmu_booke_dumpsys_map(vm_paddr_t pa, size_t,
+static void		mmu_booke_dump_map_chunk(vm_paddr_t pa, size_t,
     void **);
-static void		mmu_booke_dumpsys_unmap(vm_paddr_t pa, size_t,
+static void		mmu_booke_dump_unmap_chunk(vm_paddr_t pa, size_t,
     void *);
-static void		mmu_booke_scan_init(void);
+static void		mmu_booke_dump_ranges_init(void);
 static void		*mmu_booke_quick_enter_page(vm_page_t m);
 static void		mmu_booke_quick_remove_page(void *addr);
 static int		mmu_booke_change_attr(void *addr,
@@ -423,10 +423,10 @@ static struct pmap_funcs mmu_booke_methods = {
 	.change_attr = mmu_booke_change_attr,
 	.decode_kernel_ptr =  mmu_booke_decode_kernel_ptr,
 
-	/* dumpsys() support */
-	.dumpsys_map_chunk = mmu_booke_dumpsys_map,
-	.dumpsys_unmap_chunk = mmu_booke_dumpsys_unmap,
-	.dumpsys_pa_init = mmu_booke_scan_init,
+	/* dump() support */
+	.dump_map_chunk = mmu_booke_dump_map_chunk,
+	.dump_unmap_chunk = mmu_booke_dump_unmap_chunk,
+	.dump_ranges_init = mmu_booke_dump_ranges_init,
 };
 
 MMU_DEF(booke_mmu, MMU_TYPE_BOOKE, mmu_booke_methods);
@@ -2102,7 +2102,7 @@ mmu_booke_dev_direct_mapped(vm_paddr_t pa, vm_size_t size)
 }
 
 void
-mmu_booke_dumpsys_map(vm_paddr_t pa, size_t sz, void **va)
+mmu_booke_dump_map_chunk(vm_paddr_t pa, size_t sz, void **va)
 {
 	vm_paddr_t ppa;
 	vm_offset_t ofs;
@@ -2128,7 +2128,7 @@ mmu_booke_dumpsys_map(vm_paddr_t pa, size_t sz, void **va)
 }
 
 void
-mmu_booke_dumpsys_unmap(vm_paddr_t pa, size_t sz, void *va)
+mmu_booke_dump_unmap_chunk(vm_paddr_t pa, size_t sz, void *va)
 {
 	vm_paddr_t ppa;
 	vm_offset_t ofs;
@@ -2168,8 +2168,8 @@ mmu_booke_dumpsys_unmap(vm_paddr_t pa, size_t sz, void *va)
 
 extern struct dump_pa dump_ranges[PHYS_AVAIL_SZ + 1];
 
-void
-mmu_booke_scan_init(void)
+static void
+mmu_booke_dump_ranges_init(void)
 {
 	vm_offset_t va;
 	pte_t *pte;
