@@ -408,9 +408,9 @@ void moea64_kenter_attr(vm_offset_t, vm_paddr_t, vm_memattr_t ma);
 void moea64_kenter(vm_offset_t, vm_paddr_t);
 int moea64_dev_direct_mapped(vm_paddr_t, vm_size_t);
 static void moea64_sync_icache(pmap_t, vm_offset_t, vm_size_t);
-void moea64_dumpsys_map(vm_paddr_t pa, size_t sz,
+static void moea64_dump_map_chunk(vm_paddr_t pa, size_t sz,
     void **va);
-void moea64_scan_init(void);
+static void moea64_dump_ranges_init(void);
 void *moea64_quick_enter_page(vm_page_t m);
 void *moea64_quick_enter_page_dmap(vm_page_t m);
 void moea64_quick_remove_page(void *addr);
@@ -419,8 +419,8 @@ static int moea64_map_user_ptr(pmap_t pm,
     volatile const void *uaddr, void **kaddr, size_t ulen, size_t *klen);
 static int moea64_decode_kernel_ptr(vm_offset_t addr,
     int *is_user, vm_offset_t *decoded_addr);
-static size_t moea64_scan_pmap(struct bitset *dump_bitset);
-static void *moea64_dump_pmap_init(unsigned blkpgs);
+static size_t moea64_dump_pmap_scan(struct bitset *dump_bitset);
+static void *moea64_dump_pmap_iter_init(unsigned blkpgs);
 #ifdef __powerpc64__
 static void moea64_page_array_startup(long);
 #endif
@@ -479,10 +479,10 @@ static struct pmap_funcs moea64_methods = {
 	.kenter = moea64_kenter,
 	.kenter_attr = moea64_kenter_attr,
 	.dev_direct_mapped = moea64_dev_direct_mapped,
-	.dumpsys_pa_init = moea64_scan_init,
-	.dumpsys_scan_pmap = moea64_scan_pmap,
-	.dumpsys_dump_pmap_init =    moea64_dump_pmap_init,
-	.dumpsys_map_chunk = moea64_dumpsys_map,
+	.dump_ranges_init = moea64_dump_ranges_init,
+	.dump_pmap_scan = moea64_dump_pmap_scan,
+	.dump_pmap_iter_init = moea64_dump_pmap_iter_init,
+	.dump_map_chunk = moea64_dump_map_chunk,
 	.map_user_ptr = moea64_map_user_ptr,
 	.decode_kernel_ptr =  moea64_decode_kernel_ptr,
 };
@@ -3221,8 +3221,8 @@ moea64_sync_icache(pmap_t pm, vm_offset_t va, vm_size_t sz)
 	PMAP_UNLOCK(pm);
 }
 
-void
-moea64_dumpsys_map(vm_paddr_t pa, size_t sz, void **va)
+static void
+moea64_dump_map_chunk(vm_paddr_t pa, size_t sz, void **va)
 {
 
 	*va = (void *)(uintptr_t)pa;
@@ -3230,8 +3230,8 @@ moea64_dumpsys_map(vm_paddr_t pa, size_t sz, void **va)
 
 extern struct dump_pa dump_ranges[PHYS_AVAIL_SZ + 1];
 
-void
-moea64_scan_init(void)
+static void
+moea64_dump_ranges_init(void)
 {
 	struct pvo_entry *pvo;
 	vm_offset_t va;
@@ -3294,7 +3294,7 @@ moea64_scan_init(void)
 #ifdef __powerpc64__
 
 static size_t
-moea64_scan_pmap(struct bitset *dump_bitset)
+moea64_dump_pmap_scan(struct bitset *dump_bitset)
 {
 	struct pvo_entry *pvo;
 	vm_paddr_t pa, pa_end;
@@ -3307,7 +3307,7 @@ moea64_scan_pmap(struct bitset *dump_bitset)
 	kstart_lp = kstart & ~moea64_large_page_mask;
 	kend_lp = (kend + moea64_large_page_mask) & ~moea64_large_page_mask;
 
-	CTR4(KTR_PMAP, "moea64_scan_pmap: kstart=0x%016lx, kend=0x%016lx, "
+	CTR4(KTR_PMAP, "moea64_dump_pmap_scan: kstart=0x%016lx, kend=0x%016lx, "
 	    "kstart_lp=0x%016lx, kend_lp=0x%016lx",
 	    kstart, kend, kstart_lp, kend_lp);
 
@@ -3352,7 +3352,7 @@ moea64_scan_pmap(struct bitset *dump_bitset)
 static struct dump_context dump_ctx;
 
 static void *
-moea64_dump_pmap_init(unsigned blkpgs)
+moea64_dump_pmap_iter_init(unsigned blkpgs)
 {
 	dump_ctx.ptex = 0;
 	dump_ctx.ptex_end = moea64_pteg_count * 8;
@@ -3363,13 +3363,13 @@ moea64_dump_pmap_init(unsigned blkpgs)
 #else
 
 static size_t
-moea64_scan_pmap(struct bitset *dump_bitset __unused)
+moea64_dump_pmap_scan(struct bitset *dump_bitset __unused)
 {
 	return (0);
 }
 
 static void *
-moea64_dump_pmap_init(unsigned blkpgs)
+moea64_dump_pmap_iter_init(unsigned blkpgs)
 {
 	return (NULL);
 }
