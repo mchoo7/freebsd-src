@@ -410,7 +410,7 @@ doadump(boolean_t textdump)
 		struct dumperinfo *di;
 
 		TAILQ_FOREACH(di, &dumper_configs, di_next) {
-			error = dumpsys(di);
+			error = dump(di);
 			if (error == 0) {
 				dumped_core = true;
 				break;

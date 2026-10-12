@@ -2166,7 +2166,7 @@ mmu_booke_dumpsys_unmap(vm_paddr_t pa, size_t sz, void *va)
 	}
 }
 
-extern struct dump_pa dump_map[PHYS_AVAIL_SZ + 1];
+extern struct dump_pa dump_ranges[PHYS_AVAIL_SZ + 1];
 
 void
 mmu_booke_scan_init(void)
@@ -2176,31 +2176,31 @@ mmu_booke_scan_init(void)
 	int i;
 
 	if (!do_minidump) {
-		/* Initialize phys. segments for dumpsys(). */
-		memset(&dump_map, 0, sizeof(dump_map));
+		/* Initialize phys. segments for dump(). */
+		memset(&dump_ranges, 0, sizeof(dump_ranges));
 		mem_regions(&physmem_regions, &physmem_regions_sz, &availmem_regions,
 		    &availmem_regions_sz);
 		for (i = 0; i < physmem_regions_sz; i++) {
-			dump_map[i].pa_start = physmem_regions[i].mr_start;
-			dump_map[i].pa_size = physmem_regions[i].mr_size;
+			dump_ranges[i].pa_start = physmem_regions[i].mr_start;
+			dump_ranges[i].pa_size = physmem_regions[i].mr_size;
 		}
 		return;
 	}
 
 	/* Virtual segments for minidumps: */
-	memset(&dump_map, 0, sizeof(dump_map));
+	memset(&dump_ranges, 0, sizeof(dump_ranges));
 
 	/* 1st: kernel .data and .bss. */
-	dump_map[0].pa_start = trunc_page((uintptr_t)_etext);
-	dump_map[0].pa_size =
-	    round_page((uintptr_t)_end) - dump_map[0].pa_start;
+	dump_ranges[0].pa_start = trunc_page((uintptr_t)_etext);
+	dump_ranges[0].pa_size =
+	    round_page((uintptr_t)_end) - dump_ranges[0].pa_start;
 
 	/* 2nd: msgbuf and tables (see pmap_bootstrap()). */
-	dump_map[1].pa_start = data_start;
-	dump_map[1].pa_size = data_end - data_start;
+	dump_ranges[1].pa_start = data_start;
+	dump_ranges[1].pa_size = data_end - data_start;
 
 	/* 3rd: kernel VM. */
-	va = dump_map[1].pa_start + dump_map[1].pa_size;
+	va = dump_ranges[1].pa_start + dump_ranges[1].pa_size;
 	/* Find start of next chunk (from va). */
 	while (va < virtual_end) {
 		/* Don't dump the buffer cache. */
@@ -2214,7 +2214,7 @@ mmu_booke_scan_init(void)
 		va += PAGE_SIZE;
 	}
 	if (va < virtual_end) {
-		dump_map[2].pa_start = va;
+		dump_ranges[2].pa_start = va;
 		va += PAGE_SIZE;
 		/* Find last page in chunk. */
 		while (va < virtual_end) {
@@ -2226,7 +2226,7 @@ mmu_booke_scan_init(void)
 				break;
 			va += PAGE_SIZE;
 		}
-		dump_map[2].pa_size = va - dump_map[2].pa_start;
+		dump_ranges[2].pa_size = va - dump_ranges[2].pa_start;
 	}
 }
 
