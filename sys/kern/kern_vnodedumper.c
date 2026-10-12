@@ -101,6 +101,9 @@ livedump_start_vnode(struct vnode *vp, int flags, uint8_t compression)
 	void *rl_cookie;
 	int error;
 
+	if (!dump_pmap_supported())
+		return (EOPNOTSUPP);
+
         /* Set up a new dumper. */
 	bzero(&di, sizeof(di));
 	di.dumper_start = vnode_dumper_start;

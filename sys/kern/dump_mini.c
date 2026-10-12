@@ -107,4 +107,13 @@ dump_mini(struct dumperinfo *di, bool livedump)
 
 	return (error);
 }
+#else
+int
+dump_mini(struct dumperinfo *di, bool livedump)
+{
+	/* 32-bit PowerPC uses the full writer for legacy minidumps. */
+	if (livedump)
+		return (EOPNOTSUPP);
+	return (dump_full(di));
+}
 #endif /* MINIDUMP_PAGE_TRACKING == 1 */

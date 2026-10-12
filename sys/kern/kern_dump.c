@@ -27,21 +27,61 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/conf.h>
+#include <sys/kernel.h>
 #include <sys/kerneldump.h>
+#include <sys/sysctl.h>
 
 #include <vm/vm.h>
 #include <vm/vm_param.h>
 
 #include <machine/dump.h>
 
+int dump_format = DUMP_FULL;
+
+static void
+format_init(void *arg __unused)
+{
+	dump_format = dump_pmap_supported() ? DUMP_MINI : DUMP_FULL;
+}
+SYSINIT(dump_format, SI_SUB_VM, SI_ORDER_ANY, format_init, NULL);
+
+static int
+set_format(int format)
+{
+	if (format == DUMP_MINI && !dump_pmap_supported())
+		return (EOPNOTSUPP);
+	dump_format = format;
+	return (0);
+}
+
+static int
+sysctl_minidump(SYSCTL_HANDLER_ARGS)
+{
+	int error, minidump;
+
+	minidump = dump_format == DUMP_MINI;
+	error = sysctl_handle_int(oidp, &minidump, 0, req);
+	if (error != 0 || req->newptr == NULL)
+		return (error);
+
+	return (set_format(minidump != 0 ? DUMP_MINI : DUMP_FULL));
+}
+SYSCTL_PROC(_debug, OID_AUTO, minidump,
+    CTLTYPE_INT | CTLFLAG_RWTUN | CTLFLAG_MPSAFE, NULL, 0,
+    sysctl_minidump, "I",
+    "Enable mini crash dumps");
+
 int
 dump(struct dumperinfo *di)
 {
-#if MINIDUMP_PAGE_TRACKING == 1
-	if (do_minidump)
+	switch (dump_format) {
+	case DUMP_FULL:
+		return (dump_full(di));
+	case DUMP_MINI:
 		return (dump_mini(di, false));
-#endif
-	return (dump_full(di));
+	default:
+		return (EINVAL);
+	}
 }
 
 /* Dump progress bar. */

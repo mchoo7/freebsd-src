@@ -2108,8 +2108,8 @@ mmu_booke_dump_map_chunk(vm_paddr_t pa, size_t sz, void **va)
 	vm_offset_t ofs;
 	vm_size_t gran;
 
-	/* Minidumps are based on virtual memory addresses. */
-	if (do_minidump) {
+	/* The legacy minidump writer supplies a mapped VA. */
+	if (dump_format == DUMP_MINI) {
 		*va = (void *)(vm_offset_t)pa;
 		return;
 	}
@@ -2136,9 +2136,8 @@ mmu_booke_dump_unmap_chunk(vm_paddr_t pa, size_t sz, void *va)
 	tlb_entry_t e;
 	int i;
 
-	/* Minidumps are based on virtual memory addresses. */
-	/* Nothing to do... */
-	if (do_minidump)
+	/* Legacy minidump chunks need no unmapping. */
+	if (dump_format == DUMP_MINI)
 		return;
 
 	for (i = 0; i < TLB1_ENTRIES; i++) {
@@ -2175,7 +2174,7 @@ mmu_booke_dump_ranges_init(void)
 	pte_t *pte;
 	int i;
 
-	if (!do_minidump) {
+	if (dump_format == DUMP_FULL) {
 		/* Initialize phys. segments for dump(). */
 		memset(&dump_ranges, 0, sizeof(dump_ranges));
 		mem_regions(&physmem_regions, &physmem_regions_sz, &availmem_regions,

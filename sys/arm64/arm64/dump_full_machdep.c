@@ -33,14 +33,8 @@
 #include <sys/kernel.h>
 #include <sys/kerneldump.h>
 #include <sys/proc.h>
-#include <sys/sysctl.h>
 
 #include <machine/dump.h>
-
-int do_minidump = 1;
-TUNABLE_INT("debug.minidump", &do_minidump);
-SYSCTL_INT(_debug, OID_AUTO, minidump, CTLFLAG_RW, &do_minidump, 0,
-    "Enable mini crash dumps");
 
 void
 dump_full_wbinv_all(void)
