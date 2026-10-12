@@ -35,4 +35,4 @@
 #include <vm/vm_param.h>
 #include <machine/pmap_pae.h>
 #include <vm/pmap.h>
-#include "minidump_machdep_base.c"
+#include "dump_mini_machdep_base.c"

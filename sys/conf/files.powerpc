@@ -408,7 +408,7 @@ powerpc/powerpc/intr_machdep.c	standard
 powerpc/powerpc/iommu_if.m	standard
 powerpc/powerpc/machdep.c	standard
 powerpc/powerpc/mem.c		optional	mem
-powerpc/powerpc/minidump_machdep.c	optional	powerpc64 | powerpc64le
+powerpc/powerpc/dump_mini_machdep.c	optional	powerpc64 | powerpc64le
 powerpc/powerpc/mp_machdep.c	optional	smp
 powerpc/powerpc/nexus.c		standard
 powerpc/powerpc/openpic.c	standard
