@@ -130,7 +130,7 @@ blk_write(struct dumperinfo *di, char *ptr, vm_paddr_t pa, size_t sz)
 		if (len > sz)
 			len = sz;
 
-		dumpsys_pb_progress(len);
+		dump_pb_update(len);
 
 		if (ptr) {
 			error = dump_append(di, ptr, len);
@@ -173,10 +173,10 @@ dump_pmap(struct dumperinfo *di)
 	u_long nbytes;
 	int error;
 
-	ctx = dumpsys_dump_pmap_init(sizeof(pgbuf) / PAGE_SIZE);
+	ctx = dump_pmap_iter_init(sizeof(pgbuf) / PAGE_SIZE);
 
 	for (;;) {
-		buf = dumpsys_dump_pmap(ctx, pgbuf, &nbytes);
+		buf = dump_pmap_next(ctx, pgbuf, &nbytes);
 		if (buf == NULL)
 			break;
 		error = blk_write(di, buf, 0, nbytes);
@@ -188,7 +188,7 @@ dump_pmap(struct dumperinfo *di)
 }
 
 int
-cpu_minidumpsys(struct dumperinfo *di, const struct minidumpstate *state)
+dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
 	vm_paddr_t pa;
 	int error, retry_count;
@@ -203,7 +203,7 @@ retry:
 	DBG(total = dumptotal = 0;)
 
 	/* Build set of dumpable pages from kernel pmap */
-	pmapsize = dumpsys_scan_pmap(state->dump_bitset);
+	pmapsize = dump_pmap_scan(state->dump_bitset);
 	if (pmapsize % PAGE_SIZE != 0) {
 		printf("pmapsize not page aligned: 0x%x\n", pmapsize);
 		return (EINVAL);
@@ -223,7 +223,7 @@ retry:
 		else
 			vm_page_dump_drop(state->dump_bitset, pa);
 	}
-	dumpsys_pb_init(dumpsize);
+	dump_pb_init(dumpsize);
 
 	/* Initialize mdhdr */
 	bzero(&mdhdr, sizeof(mdhdr));

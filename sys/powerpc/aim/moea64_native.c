@@ -256,7 +256,7 @@ static volatile struct pate *moea64_part_table;
 /*
  * Dump function.
  */
-static void	*moea64_dump_pmap_native(void *ctx, void *buf,
+static void	*moea64_dump_pmap_next(void *ctx, void *buf,
 		    u_long *nbytes);
 
 /*
@@ -286,7 +286,7 @@ static struct pmap_funcs moea64_native_methods = {
 	/* Internal interfaces */
 	.bootstrap = moea64_bootstrap_native,
 	.cpu_bootstrap = moea64_cpu_bootstrap_native,
-        .dumpsys_dump_pmap =         moea64_dump_pmap_native,
+        .dump_pmap_next =         moea64_dump_pmap_next,
 };
 
 static struct moea64_funcs moea64_native_funcs = {
@@ -891,7 +891,7 @@ moea64_pte_insert_native(struct pvo_entry *pvo)
 }
 
 static void *
-moea64_dump_pmap_native(void *ctx, void *buf, u_long *nbytes)
+moea64_dump_pmap_next(void *ctx, void *buf, u_long *nbytes)
 {
 	struct dump_context *dctx;
 	u_long ptex, ptex_end;

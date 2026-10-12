@@ -35,50 +35,47 @@
 #include <machine/dump.h>
 
 int
-dumpsys_generic(struct dumperinfo *di)
+dump(struct dumperinfo *di)
 {
 #if MINIDUMP_PAGE_TRACKING == 1
 	if (do_minidump)
-		return (minidumpsys(di, false));
+		return (dump_mini(di, false));
 #endif
-	return (dumpsys_full(di));
+	return (dump_full(di));
 }
 
-#if MINIDUMP_PAGE_TRACKING == 1
-
-/* Minidump progress bar */
-static uint64_t dumpsys_pb_size;
-static uint64_t dumpsys_pb_written;
-static uint64_t dumpsys_pb_next;
-static u_int dumpsys_pb_tenth;
+/* Dump progress bar. */
+static uint64_t dump_pb_size;
+static uint64_t dump_pb_written;
+static uint64_t dump_pb_next;
+static u_int dump_pb_tenth;
 
 static uint64_t
-dumpsys_pb_threshold(u_int tenth)
+dump_pb_threshold(u_int tenth)
 {
 	/* Round up without multiplying the full dump size. */
-	return (dumpsys_pb_size / 10 * tenth +
-	    howmany(dumpsys_pb_size % 10 * tenth, 10));
+	return (dump_pb_size / 10 * tenth +
+	    howmany(dump_pb_size % 10 * tenth, 10));
 }
 
 /* Reset the progress bar for a dump of dumpsize. */
 void
-dumpsys_pb_init(uint64_t dumpsize)
+dump_pb_init(uint64_t dumpsize)
 {
-	dumpsys_pb_size = dumpsize;
-	dumpsys_pb_written = 0;
-	dumpsys_pb_tenth = 1;
-	dumpsys_pb_next = dumpsys_pb_threshold(dumpsys_pb_tenth);
+	dump_pb_size = dumpsize;
+	dump_pb_written = 0;
+	dump_pb_tenth = 1;
+	dump_pb_next = dump_pb_threshold(dump_pb_tenth);
 }
 
 /* Print every ten-percent milestone crossed by the latest write. */
 void
-dumpsys_pb_progress(size_t delta)
+dump_pb_update(size_t delta)
 {
-	dumpsys_pb_written += delta;
-	while (dumpsys_pb_tenth <= 10 && dumpsys_pb_written >= dumpsys_pb_next) {
-		printf("..%u%%", dumpsys_pb_tenth * 10);
-		if (++dumpsys_pb_tenth <= 10)
-			dumpsys_pb_next = dumpsys_pb_threshold(dumpsys_pb_tenth);
+	dump_pb_written += delta;
+	while (dump_pb_tenth <= 10 && dump_pb_written >= dump_pb_next) {
+		printf("..%u%%", dump_pb_tenth * 10);
+		if (++dump_pb_tenth <= 10)
+			dump_pb_next = dump_pb_threshold(dump_pb_tenth);
 	}
 }
-#endif /* MINIDUMP_PAGE_TRACKING == 1 */

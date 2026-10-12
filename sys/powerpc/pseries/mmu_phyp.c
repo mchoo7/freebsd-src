@@ -73,7 +73,7 @@ static void	mphyp_install(void);
 static void	mphyp_bootstrap(vm_offset_t kernelstart,
 		    vm_offset_t kernelend);
 static void	mphyp_cpu_bootstrap(int ap);
-static void	*mphyp_dump_pmap(void *ctx, void *buf,
+static void	*mphyp_dump_pmap_next(void *ctx, void *buf,
 		    u_long *nbytes);
 static int64_t	mphyp_pte_synch(struct pvo_entry *pvo);
 static int64_t	mphyp_pte_clear(struct pvo_entry *pvo, uint64_t ptebit);
@@ -87,7 +87,7 @@ static struct pmap_funcs mphyp_methods = {
 	.install =           mphyp_install,
         .bootstrap =         mphyp_bootstrap,
         .cpu_bootstrap =     mphyp_cpu_bootstrap,
-        .dumpsys_dump_pmap = mphyp_dump_pmap,
+        .dump_pmap_next = mphyp_dump_pmap_next,
 };
 
 static struct moea64_funcs mmu_phyp_funcs = {
@@ -550,7 +550,7 @@ mphyp_pte_insert(struct pvo_entry *pvo)
 }
 
 static void *
-mphyp_dump_pmap(void *ctx, void *buf, u_long *nbytes)
+mphyp_dump_pmap_next(void *ctx, void *buf, u_long *nbytes)
 {
 	struct dump_context *dctx;
 	struct lpte p, *pbuf;

@@ -43,17 +43,15 @@ SYSCTL_INT(_debug, OID_AUTO, minidump, CTLFLAG_RW, &do_minidump, 0,
     "Enable mini crash dumps");
 
 void
-dumpsys_wbinv_all(void)
+dump_full_wbinv_all(void)
 {
-
-	printf("dumpsys_wbinv_all\n");
+	printf("dump_full_wbinv_all\n");
 }
 
 void
-dumpsys_map_chunk(vm_paddr_t pa, size_t chunk __unused, void **va)
+dump_full_map_chunk(vm_paddr_t pa, size_t chunk __unused, void **va)
 {
-
-	printf("dumpsys_map_chunk\n");
+	printf("dump_full_map_chunk\n");
 	while(1);
 }
 
@@ -61,9 +59,8 @@ dumpsys_map_chunk(vm_paddr_t pa, size_t chunk __unused, void **va)
  * Add a header to be used by libkvm to get the va to pa delta
  */
 int
-dumpsys_write_aux_headers(struct dumperinfo *di)
+dump_full_write_aux_headers(struct dumperinfo *di)
 {
-
-	printf("dumpsys_map_chunk\n");
+	printf("dump_full_map_chunk\n");
 	return (0);
 }

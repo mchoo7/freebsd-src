@@ -32,44 +32,7 @@
 #define	EM_VALUE		EM_X86_64
 
 /* 20 phys_avail entry pairs correspond to 10 pa's */
-#define	DUMPSYS_MD_PA_NPAIRS	10
-#define	DUMPSYS_NUM_AUX_HDRS	1
-
-static inline void
-dumpsys_pa_init(void)
-{
-
-	dumpsys_gen_pa_init();
-}
-
-static inline struct dump_pa *
-dumpsys_pa_next(struct dump_pa *p)
-{
-
-	return (dumpsys_gen_pa_next(p));
-}
-
-static inline void
-dumpsys_wbinv_all(void)
-{
-
-	dumpsys_gen_wbinv_all();
-}
-
-static inline void
-dumpsys_unmap_chunk(vm_paddr_t pa, size_t s, void *va)
-{
-
-	dumpsys_gen_unmap_chunk(pa, s, va);
-}
-
-int dumpsys_write_aux_headers(struct dumperinfo *di);
-
-static inline int
-dumpsys(struct dumperinfo *di)
-{
-
-	return (dumpsys_generic(di));
-}
+#define	DUMP_FULL_MD_PA_NPAIRS	10
+#define	DUMP_FULL_NUM_AUX_HDRS	1
 
 #endif  /* !_MACHINE_DUMP_H_ */
