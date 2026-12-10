@@ -29,10 +29,78 @@
  * SUCH DAMAGE.
  */
 
+#include <sys/param.h>
+#include <sys/systm.h>
 #include <sys/kerneldump.h>
+
+#include <vm/vm.h>
+#include <vm/vm_param.h>
+#include <vm/pmap.h>
+#include <vm/vm_dumpset.h>
+#include <vm/vm_phys.h>
+
+#include <machine/atomic.h>
 
 bool
 dump_pmap_supported(void)
 {
 	return (true);
+}
+
+uint32_t
+dump_select_pages_machdep(struct bitset *bits, vm_offset_t kva_end)
+{
+	pd_entry_t *l0, *l1, l1e, *l2, l2e;
+	pt_entry_t *l3, l3e;
+	vm_offset_t va;
+	vm_paddr_t pa;
+	int i;
+	uint32_t pmapsize;
+
+	pmapsize = 0;
+	/*
+	 * Walk the kernel page table pages, setting the active entries in the
+	 * dump bitmap.
+	 *
+	 * NB: for a live dump, we may be racing with updates to the page
+	 * tables, so care must be taken to read each entry only once.
+	 */
+	for (va = VM_MIN_KERNEL_ADDRESS; va < kva_end; va += L2_SIZE) {
+		pmapsize += PAGE_SIZE;
+		if (!pmap_get_tables(pmap_kernel(), va, &l0, &l1, &l2, &l3))
+			continue;
+
+		l1e = atomic_load_64(l1);
+		l2e = l2 != NULL ? atomic_load_64(l2) : 0;
+		if ((l1e & ATTR_DESCR_MASK) == L1_BLOCK) {
+			pa = PTE_TO_PHYS(l1e);
+			for (i = 0; i < Ln_ENTRIES * Ln_ENTRIES;
+			    i++, pa += PAGE_SIZE)
+				if (vm_phys_is_dumpable(pa))
+					vm_page_dump_add(bits,
+					    pa);
+			pmapsize += (Ln_ENTRIES - 1) * PAGE_SIZE;
+			va += L1_SIZE - L2_SIZE;
+		} else if ((l2e & ATTR_DESCR_MASK) == L2_BLOCK) {
+			pa = PTE_TO_PHYS(l2e);
+			for (i = 0; i < Ln_ENTRIES; i++, pa += PAGE_SIZE) {
+				if (vm_phys_is_dumpable(pa))
+					vm_page_dump_add(bits,
+					    pa);
+			}
+		} else if ((l2e & ATTR_DESCR_MASK) == L2_TABLE) {
+			for (i = 0; i < Ln_ENTRIES; i++) {
+				l3e = atomic_load_64(&l3[i]);
+				if ((l3e & ATTR_DESCR_MASK) != L3_PAGE)
+					continue;
+				pa = PTE_TO_PHYS(l3e);
+				if (PHYS_IN_DMAP_RANGE(pa) &&
+				    vm_phys_is_dumpable(pa))
+					vm_page_dump_add(bits,
+					    pa);
+			}
+		}
+	}
+
+	return (pmapsize);
 }
