@@ -62,8 +62,7 @@ set_format(int format)
 	if (format == DUMP_MINI && !dump_pmap_supported())
 		return (EOPNOTSUPP);
 
-	if (format == DUMP_ELF &&
-	    (dump_elf == NULL || !dump_pmap_supported()))
+	if (format == DUMP_ELF && dump_elf == NULL)
 		return (EOPNOTSUPP);
 
 	dump_format = format;
