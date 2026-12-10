@@ -82,6 +82,7 @@
 #endif
 
 #include <machine/vmparam.h>
+#include <machine/fpu.h>
 #include <machine/frame.h>
 #include <machine/md_var.h>
 #include <machine/pcb.h>
