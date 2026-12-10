@@ -71,4 +71,11 @@ dump_full_write_aux_headers(struct dumperinfo *di)
 	return (dump_full_gen_write_aux_headers(di));
 }
 
+static inline const vm_paddr_t *
+dump_elf_ram(void)
+{
+
+	return (dump_elf_gen_ram());
+}
+
 #endif  /* !_MACHINE_DUMP_H_ */

@@ -29,6 +29,7 @@ dev/xilinx/axidma.c		optional	axidma
 dev/xilinx/axidma_if.m		optional	axidma
 dev/xilinx/if_xae.c		optional	xae
 dev/xilinx/xlnx_pcib.c		optional	pci fdt xlnx_pcib
+kern/dump_elf.c				standard
 kern/msi_if.m			standard
 kern/pic_if.m			standard
 kern/subr_devmap.c		standard
@@ -66,6 +67,7 @@ riscv/riscv/cpufunc_asm.S	standard
 riscv/riscv/db_disasm.c		optional	ddb
 riscv/riscv/db_interface.c	optional	ddb
 riscv/riscv/db_trace.c		optional	ddb
+riscv/riscv/dump_elf_machdep.c	standard
 riscv/riscv/dump_full_machdep.c	standard
 riscv/riscv/dump_machdep.c	standard
 riscv/riscv/dump_mini_machdep.c	standard
