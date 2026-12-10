@@ -263,6 +263,8 @@ retry:
 
 	/* Dump msgbuf up front */
 	error = blk_write(di, mbp->msg_ptr, 0, round_page(mbp->msg_size));
+	if (error != 0)
+		goto fail;
 	dump_total("msgbuf", round_page(mbp->msg_size));
 
 	/* Dump dump_avail */
