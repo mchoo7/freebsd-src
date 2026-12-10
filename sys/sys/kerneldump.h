@@ -157,6 +157,15 @@ bool dump_pmap_supported(void);
 size_t dump_select_pages(struct bitset *, vm_offset_t, uint32_t *);
 uint32_t dump_select_pages_machdep(struct bitset *, vm_offset_t);
 
+struct dump_page_iter {
+	const vm_paddr_t *ram;
+	struct bitset *bits;
+	long nbits;
+	long bit, first;
+};
+
+bool dump_page_next(struct dump_page_iter *, vm_paddr_t *);
+
 void dump_pb_init(uint64_t);
 void dump_pb_update(size_t);
 

@@ -153,6 +153,7 @@ blk_write(struct dumperinfo *di, char *ptr, vm_paddr_t pa, size_t sz)
 int
 dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
+	struct dump_page_iter it;
 	pd_entry_t *l1, *l2, l2e;
 	pt_entry_t *l3;
 	size_t npages;
@@ -285,7 +286,11 @@ retry:
 
 	/* Dump memory chunks */
 	/* XXX cluster it up and use blk_dump() */
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
+	it = (struct dump_page_iter){
+	    .ram = dump_avail, .bits = state->dump_bitset,
+	    .nbits = vm_page_dump_pages,
+	};
+	while (dump_page_next(&it, &pa)) {
 		error = blk_write(di, 0, pa, PAGE_SIZE);
 		if (error)
 			goto fail;

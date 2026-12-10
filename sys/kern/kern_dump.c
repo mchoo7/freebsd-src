@@ -184,3 +184,27 @@ dump_pb_update(size_t delta)
 			dump_pb_next = dump_pb_threshold(dump_pb_tenth);
 	}
 }
+
+/* Advance both cursors monotonically across discontiguous RAM ranges. */
+bool
+dump_page_next(struct dump_page_iter *it, vm_paddr_t *pa)
+{
+	long end;
+
+	it->bit = BIT_FFS_AT(it->nbits, it->bits, it->bit);
+	if (it->bit == 0)
+		return (false);
+
+	for (;;) {
+		end = it->first + howmany(it->ram[1], PAGE_SIZE) -
+		    atop(it->ram[0]);
+		if (it->bit - 1 < end)
+			break;
+		it->ram += 2;
+		it->first = end;
+	}
+
+	*pa = trunc_page(it->ram[0]) +
+	    ptoa((vm_paddr_t)(it->bit - 1 - it->first));
+	return (true);
+}
