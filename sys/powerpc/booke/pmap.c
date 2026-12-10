@@ -364,6 +364,9 @@ static bool mmu_booke_ps_enabled(pmap_t pmap);
 static int		mmu_booke_growkernel(vm_offset_t);
 #endif
 
+static size_t mmu_booke_dump_lookup_mapping(vm_offset_t, vm_paddr_t *,
+    vm_prot_t *);
+
 static struct pmap_funcs mmu_booke_methods = {
 	/* pmap dispatcher interface */
 	.clear_modify = mmu_booke_clear_modify,
@@ -426,6 +429,7 @@ static struct pmap_funcs mmu_booke_methods = {
 	/* dump() support */
 	.dump_map_chunk = mmu_booke_dump_map_chunk,
 	.dump_unmap_chunk = mmu_booke_dump_unmap_chunk,
+	.dump_lookup_mapping = mmu_booke_dump_lookup_mapping,
 	.dump_ranges_init = mmu_booke_dump_ranges_init,
 };
 
@@ -3191,3 +3195,39 @@ DB_SHOW_COMMAND(tlb1, tlb1_print_tlbentries)
 	}
 }
 #endif
+
+static size_t
+mmu_booke_dump_lookup_mapping(vm_offset_t va, vm_paddr_t *pa, vm_prot_t *prot)
+{
+	pte_t *pte;
+
+#ifdef __powerpc64__
+	if (va >= DMAP_BASE_ADDRESS && va <= DMAP_MAX_ADDRESS) {
+		*pa = va - DMAP_BASE_ADDRESS;
+		*prot = VM_PROT_READ | VM_PROT_WRITE;
+		return (PAGE_SIZE);
+	}
+#endif
+	/* The kernel and early allocations use wired TLB1 entries. */
+	if (va >= kernstart && va < data_end) {
+		*pa = kernload + (va - kernstart);
+		*prot = VM_PROT_READ | VM_PROT_WRITE | VM_PROT_EXECUTE;
+		return (data_end - va);
+	}
+	*prot = VM_PROT_NONE;
+#ifdef __powerpc64__
+	/* Only the region grown by pmap_growkernel() has leaf tables. */
+	if (va >= kernel_vm_end)
+		return ((VM_MAX_SAFE_KERNEL_ADDRESS - va) + 1);
+#endif
+	pte = pte_find(kernel_pmap, va);
+	if (pte == NULL)
+		return (PDIR_SIZE - (va & (PDIR_SIZE - 1)));
+	if (!PTE_ISVALID(pte))
+		return (PAGE_SIZE);
+	*pa = PTE_PA(pte);
+	*prot = VM_PROT_READ |
+	    ((*pte & PTE_SW) != 0 ? VM_PROT_WRITE : 0) |
+	    ((*pte & PTE_SX) != 0 ? VM_PROT_EXECUTE : 0);
+	return (PAGE_SIZE);
+}
