@@ -849,44 +849,22 @@ fpudrop(void)
 	fpu_disable();
 }
 
-/*
- * Get the user state of the FPU into pcb->pcb_user_save without
- * dropping ownership (if possible).  It returns the FPU ownership
- * status.
- */
-int
-fpugetregs(struct thread *td)
+/* Materialize components left in their initial state by XSAVEOPT. */
+void
+fpu_complete_xstate(struct savefpu *save)
 {
-	struct pcb *pcb;
 	uint64_t *xstate_bv, bit;
 	char *sa;
 	struct savefpu *s;
 	uint32_t mxcsr, mxcsr_mask;
-	int max_ext_n, i, owned;
+	int max_ext_n, i;
 	bool do_mxcsr;
 
-	pcb = td->td_pcb;
-	critical_enter();
-	if ((pcb->pcb_flags & PCB_USERFPUINITDONE) == 0) {
-		bcopy(fpu_initialstate, get_pcb_user_save_pcb(pcb),
-		    cpu_max_ext_state_size);
-		get_pcb_user_save_pcb(pcb)->sv_env.en_cw =
-		    pcb->pcb_initial_fpucw;
-		fpuuserinited(td);
-		critical_exit();
-		return (_MC_FPOWNED_PCB);
-	}
-	if (td == PCPU_GET(fpcurthread) && PCB_USER_FPU(pcb)) {
-		fpusave(get_pcb_user_save_pcb(pcb));
-		owned = _MC_FPOWNED_FPU;
-	} else {
-		owned = _MC_FPOWNED_PCB;
-	}
 	if (use_xsave) {
 		/*
 		 * Handle partially saved state.
 		 */
-		sa = (char *)get_pcb_user_save_pcb(pcb);
+		sa = (char *)save;
 		xstate_bv = (uint64_t *)(sa + sizeof(struct savefpu) +
 		    offsetof(struct xstate_hdr, xstate_bv));
 		max_ext_n = flsl(xsave_mask);
@@ -919,6 +897,37 @@ fpugetregs(struct thread *td)
 			*xstate_bv |= bit;
 		}
 	}
+}
+
+/*
+ * Get the user state of the FPU into pcb->pcb_user_save without
+ * dropping ownership (if possible).  It returns the FPU ownership
+ * status.
+ */
+int
+fpugetregs(struct thread *td)
+{
+	struct pcb *pcb;
+	int owned;
+
+	pcb = td->td_pcb;
+	critical_enter();
+	if ((pcb->pcb_flags & PCB_USERFPUINITDONE) == 0) {
+		bcopy(fpu_initialstate, get_pcb_user_save_pcb(pcb),
+		    cpu_max_ext_state_size);
+		get_pcb_user_save_pcb(pcb)->sv_env.en_cw =
+		    pcb->pcb_initial_fpucw;
+		fpuuserinited(td);
+		critical_exit();
+		return (_MC_FPOWNED_PCB);
+	}
+	if (td == PCPU_GET(fpcurthread) && PCB_USER_FPU(pcb)) {
+		fpusave(get_pcb_user_save_pcb(pcb));
+		owned = _MC_FPOWNED_FPU;
+	} else {
+		owned = _MC_FPOWNED_PCB;
+	}
+	fpu_complete_xstate(get_pcb_user_save_pcb(pcb));
 	critical_exit();
 	return (owned);
 }
