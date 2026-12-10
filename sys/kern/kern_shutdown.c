@@ -238,6 +238,7 @@ static TAILQ_HEAD(dumpconflist, dumperinfo) dumper_configs =
 
 /* Context information for dump-debuggers, saved by the dump_savectx() macro. */
 struct pcb dumppcb;			/* Registers. */
+lwpid_t dump_panictid;			/* First thread to panic. */
 lwpid_t dumptid;			/* Thread ID. */
 
 static struct cdevsw reroot_cdevsw = {
@@ -933,6 +934,7 @@ vpanic(const char *fmt, va_list ap)
 		bootopt |= RB_NOSYNC;
 	else {
 		bootopt |= RB_DUMP;
+		dump_panictid = td->td_tid;
 		panicstr = fmt;
 		newpanic = 1;
 	}

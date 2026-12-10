@@ -131,6 +131,7 @@ typedef int linker_predicate_t(linker_file_t, void *);
  * The "file" for the kernel.
  */
 extern linker_file_t	linker_kernel_file;
+extern unsigned long	kern_relbase;
 
 /*
  * Special symbol which will be replaced by a reference to the linker_file_t
