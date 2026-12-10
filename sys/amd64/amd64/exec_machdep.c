@@ -82,6 +82,7 @@
 #endif
 
 #include <machine/vmparam.h>
+#include <machine/fpu.h>
 #include <machine/frame.h>
 #include <machine/md_var.h>
 #include <machine/pcb.h>
@@ -554,7 +555,7 @@ set_regs(struct thread *td, struct reg *regs)
 
 /* XXX check all this stuff! */
 /* externalize from sv_xmm */
-static void
+void
 fill_fpregs_xmm(struct savefpu *sv_xmm, struct fpreg *fpregs)
 {
 	struct envxmm *penv_fpreg = (struct envxmm *)&fpregs->fpr_env;
