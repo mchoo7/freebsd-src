@@ -199,8 +199,13 @@ check_size(int fd, const char *fn)
 	unsigned long physmem;
 	size_t len;
 	off_t mediasize;
+	char format[16];
 	int minidump;
 
+	len = sizeof(format);
+	if (sysctlbyname("debug.dump.format", format, &len, NULL, 0) == 0 &&
+	    strcmp(format, "elf") == 0)
+		return;
 	len = sizeof(minidump);
 	if (sysctlbyname("debug.minidump", &minidump, &len, NULL, 0) == 0 &&
 	    minidump == 1)
