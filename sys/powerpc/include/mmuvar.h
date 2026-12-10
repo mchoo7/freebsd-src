@@ -93,6 +93,8 @@ typedef	void	(*pmap_align_superpage_t)(vm_object_t, vm_ooffset_t,
 typedef	void	(*pmap_sync_icache_t)(pmap_t, vm_offset_t, vm_size_t);
 typedef	void	(*pmap_dump_map_chunk_t)(vm_paddr_t, size_t, void **);
 typedef	void	(*pmap_dump_unmap_chunk_t)(vm_paddr_t, size_t, void *);
+typedef	size_t	(*pmap_dump_lookup_mapping_t)(vm_offset_t, vm_paddr_t *,
+		    vm_prot_t *);
 typedef	void	(*pmap_dump_ranges_init_t)(void);
 typedef	size_t	(*pmap_dump_pmap_scan_t)(struct bitset *dump_bitset);
 typedef	void	*(*pmap_dump_pmap_iter_init_t)(unsigned);
@@ -166,6 +168,7 @@ struct pmap_funcs {
 	pmap_dump_map_chunk_t		dump_map_chunk;
 	pmap_dump_unmap_chunk_t		dump_unmap_chunk;
 	pmap_dump_ranges_init_t		dump_ranges_init;
+	pmap_dump_lookup_mapping_t	dump_lookup_mapping;
 	pmap_dump_pmap_scan_t		dump_pmap_scan;
 	pmap_dump_pmap_iter_init_t	dump_pmap_iter_init;
 	pmap_dump_pmap_next_t		dump_pmap_next;

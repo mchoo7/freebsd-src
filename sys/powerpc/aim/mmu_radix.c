@@ -501,6 +501,9 @@ static void *mmu_radix_dump_pmap_next(void *ctx, void *buf, u_long *nbytes);
 static void	mmu_radix_cpu_bootstrap(int ap);
 static void	mmu_radix_tlbie_all(void);
 
+static size_t mmu_radix_dump_lookup_mapping(vm_offset_t, vm_paddr_t *,
+    vm_prot_t *);
+
 static struct pmap_funcs mmu_radix_methods = {
 	.bootstrap = mmu_radix_bootstrap,
 	.copy_page = mmu_radix_copy_page,
@@ -518,6 +521,7 @@ static struct pmap_funcs mmu_radix_methods = {
 	.unmapdev = mmu_radix_unmapdev,
 	.kenter_attr = mmu_radix_kenter_attr,
 	.dev_direct_mapped = mmu_radix_dev_direct_mapped,
+	.dump_lookup_mapping = mmu_radix_dump_lookup_mapping,
 	.dump_ranges_init = mmu_radix_dump_ranges_init,
 	.dump_map_chunk = mmu_radix_dump_map_chunk,
 	.dump_pmap_scan = mmu_radix_dump_pmap_scan,
@@ -6728,3 +6732,37 @@ DB_SHOW_COMMAND(pte, pmap_print_pte)
 }
 
 #endif
+
+/* Called with all other CPUs stopped. */
+static size_t
+mmu_radix_dump_lookup_mapping(vm_offset_t va, vm_paddr_t *pa, vm_prot_t *prot)
+{
+	pt_entry_t *p, entry;
+	size_t span;
+
+	p = pmap_pml1e(kernel_pmap, va);
+	span = L1_PAGE_SIZE;
+	entry = be64toh(*p);
+	if ((entry & (RPTE_VALID | RPTE_LEAF)) == RPTE_VALID) {
+		p = pmap_l1e_to_l2e(p, va);
+		entry = be64toh(*p);
+		span = L2_PAGE_SIZE;
+	}
+	if ((entry & (RPTE_VALID | RPTE_LEAF)) == RPTE_VALID) {
+		p = pmap_l2e_to_l3e(p, va);
+		entry = be64toh(*p);
+		span = L3_PAGE_SIZE;
+	}
+	if ((entry & (RPTE_VALID | RPTE_LEAF)) == RPTE_VALID) {
+		entry = be64toh(*pmap_l3e_to_pte(p, va));
+		span = PAGE_SIZE;
+	}
+	*prot = VM_PROT_NONE;
+	if ((entry & (RPTE_VALID | RPTE_LEAF)) == (RPTE_VALID | RPTE_LEAF)) {
+		*pa = (entry & RPTE_RPN_MASK) | (va & (span - 1));
+		*prot = ((entry & RPTE_EAA_R) != 0 ? VM_PROT_READ : 0) |
+		    ((entry & RPTE_EAA_W) != 0 ? VM_PROT_WRITE : 0) |
+		    ((entry & RPTE_EAA_X) != 0 ? VM_PROT_EXECUTE : 0);
+	}
+	return (span - (va & (span - 1)));
+}

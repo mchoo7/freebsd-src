@@ -426,6 +426,9 @@ static void moea64_page_array_startup(long);
 #endif
 static int moea64_mincore(pmap_t, vm_offset_t, vm_paddr_t *);
 
+static size_t moea64_dump_lookup_mapping(vm_offset_t, vm_paddr_t *,
+    vm_prot_t *);
+
 static struct pmap_funcs moea64_methods = {
 	.clear_modify = moea64_clear_modify,
 	.copy_page = moea64_copy_page,
@@ -483,6 +486,7 @@ static struct pmap_funcs moea64_methods = {
 	.dump_pmap_scan = moea64_dump_pmap_scan,
 	.dump_pmap_iter_init = moea64_dump_pmap_iter_init,
 	.dump_map_chunk = moea64_dump_map_chunk,
+	.dump_lookup_mapping = moea64_dump_lookup_mapping,
 	.map_user_ptr = moea64_map_user_ptr,
 	.decode_kernel_ptr =  moea64_decode_kernel_ptr,
 };
@@ -4306,4 +4310,43 @@ moea64_sp_clear(struct pvo_entry *pvo, vm_page_t m, uint64_t ptebit)
 	}
 
 	return (count);
+}
+
+/* Called with all other CPUs stopped. */
+static size_t
+moea64_dump_lookup_mapping(vm_offset_t va, vm_paddr_t *pa, vm_prot_t *prot)
+{
+	struct pvo_entry key = { .pvo_vaddr = va };
+	struct pvo_entry *pvo, *prev;
+	vm_offset_t offset;
+	size_t span;
+
+	*prot = VM_PROT_NONE;
+	pvo = RB_NFIND(pvo_tree, &kernel_pmap->pmap_pvo, &key);
+	if (pvo == NULL || PVO_VADDR(pvo) != va) {
+		prev = pvo == NULL ? RB_MAX(pvo_tree, &kernel_pmap->pmap_pvo) :
+		    RB_PREV(pvo_tree, &kernel_pmap->pmap_pvo, pvo);
+		if (prev != NULL && (prev->pvo_vaddr & PVO_LARGE) != 0 &&
+		    va - PVO_VADDR(prev) < moea64_large_page_size)
+			pvo = prev;
+	}
+	if (pvo == NULL || PVO_VADDR(pvo) > va) {
+		/* Bootstrap aliases and the direct map can be implicit. */
+		if (va < VM_MIN_KERNEL_ADDRESS) {
+			*pa = va & ~DMAP_BASE_ADDRESS;
+			*prot = VM_PROT_READ;
+			return (PAGE_SIZE);
+		}
+		return (pvo != NULL ? PVO_VADDR(pvo) - va :
+		    (VM_MAX_SAFE_KERNEL_ADDRESS - va) + 1);
+	}
+	span = (pvo->pvo_vaddr & PVO_LARGE) != 0 ?
+	    moea64_large_page_size : PAGE_SIZE;
+	offset = va - PVO_VADDR(pvo);
+	if ((pvo->pvo_vaddr & PVO_DEAD) == 0) {
+		*pa = PVO_PADDR(pvo) + offset;
+		*prot = VM_PROT_READ | (pvo->pvo_pte.prot &
+		    (VM_PROT_WRITE | VM_PROT_EXECUTE));
+	}
+	return (span - offset);
 }

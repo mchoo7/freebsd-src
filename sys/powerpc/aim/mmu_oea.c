@@ -332,6 +332,9 @@ static int moea_map_user_ptr(pmap_t pm,
 static int moea_decode_kernel_ptr(vm_offset_t addr,
     int *is_user, vm_offset_t *decoded_addr);
 
+static size_t moea_dump_lookup_mapping(vm_offset_t, vm_paddr_t *,
+    vm_prot_t *);
+
 static struct pmap_funcs moea_methods = {
 	.clear_modify = moea_clear_modify,
 	.copy_page = moea_copy_page,
@@ -384,6 +387,7 @@ static struct pmap_funcs moea_methods = {
 	.dev_direct_mapped = moea_dev_direct_mapped,
 	.dump_ranges_init = moea_dump_ranges_init,
 	.dump_map_chunk = moea_dump_map_chunk,
+	.dump_lookup_mapping = moea_dump_lookup_mapping,
 	.map_user_ptr = moea_map_user_ptr,
 	.decode_kernel_ptr =  moea_decode_kernel_ptr,
 };
@@ -2840,4 +2844,25 @@ moea_dump_ranges_init(void)
 		}
 		dump_ranges[2].pa_size = va - dump_ranges[2].pa_start;
 	}
+}
+
+static size_t
+moea_dump_lookup_mapping(vm_offset_t va, vm_paddr_t *pa, vm_prot_t *prot)
+{
+	struct pvo_entry *pvo;
+
+	if (va < VM_MIN_KERNEL_ADDRESS) {
+		*pa = va;
+		*prot = VM_PROT_READ;
+	} else {
+		pvo = moea_pvo_find_va(kernel_pmap, va, NULL);
+		*prot = VM_PROT_NONE;
+		if (pvo != NULL) {
+			*pa = PVO_PADDR(pvo);
+			*prot = VM_PROT_READ;
+			if ((pvo->pvo_pte.pte.pte_lo & PTE_PP) != PTE_BR)
+				*prot |= VM_PROT_WRITE;
+		}
+	}
+	return (PAGE_SIZE);
 }
