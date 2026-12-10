@@ -64,4 +64,11 @@ dump_full_unmap_chunk(vm_paddr_t pa, size_t s, void *va)
 	dump_full_gen_unmap_chunk(pa, s, va);
 }
 
+static inline const vm_paddr_t *
+dump_elf_ram(void)
+{
+
+	return (dump_elf_gen_ram());
+}
+
 #endif  /* !_MACHINE_DUMP_H_ */
