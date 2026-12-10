@@ -68,6 +68,7 @@ amd64/amd64/cpu_switch.S	standard
 amd64/amd64/db_disasm.c		optional	ddb
 amd64/amd64/db_interface.c	optional	ddb
 amd64/amd64/db_trace.c		optional	ddb
+amd64/amd64/dump_elf_machdep.c	standard
 amd64/amd64/dump_machdep.c	standard
 amd64/amd64/dump_mini_machdep.c	standard
 amd64/amd64/efirt_machdep.c	optional	efirt
@@ -413,6 +414,7 @@ dev/tpm/tpm_crb.c		optional	tpm acpi
 dev/p2sb/p2sb.c			optional	p2sb pci
 dev/p2sb/lewisburg_gpiocm.c	optional	lbggpiocm p2sb
 dev/p2sb/lewisburg_gpio.c	optional	lbggpio lbggpiocm
+kern/dump_elf.c				standard
 kern/link_elf_obj.c		standard
 #
 # IA32 binary support

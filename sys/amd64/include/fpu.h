@@ -44,12 +44,14 @@
 
 #ifdef _KERNEL
 
+struct fpreg;
 struct fpu_kern_ctx;
 
 #define	PCB_USER_FPU(pcb) (((pcb)->pcb_flags & PCB_KERNFPU) == 0)
 
 #define	XSAVE_AREA_ALIGN	64
 
+void	fill_fpregs_xmm(struct savefpu *, struct fpreg *);
 void	fpudna(void);
 void	fpudrop(void);
 void	fpuexit(struct thread *td);
