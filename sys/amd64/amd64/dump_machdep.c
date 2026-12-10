@@ -128,3 +128,18 @@ dump_select_pages_machdep(struct bitset *bitset, vm_offset_t kva_end)
 
 	return (pmapsize);
 }
+
+void *
+dump_map_pages(const vm_paddr_t *pa, u_int count, bool contiguous)
+{
+	void *va;
+	u_int i;
+
+	if (contiguous)
+		return (PHYS_TO_DMAP(pa[0]));
+
+	va = NULL;
+	for (i = 0; i < count; i++)
+		va = pmap_kenter_temporary(pa[i], i);
+	return (va);
+}

@@ -30,6 +30,7 @@
 
 #define	KERNELDUMP_ARCH_VERSION	KERNELDUMP_RISCV_VERSION
 #define	EM_VALUE		EM_RISCV
+#define	DUMP_DMAP_ONLY
 
 /* 20 phys_avail entry pairs correspond to 10 pa's */
 #define	DUMP_FULL_MD_PA_NPAIRS	10

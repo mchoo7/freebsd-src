@@ -34,6 +34,8 @@
 
 #define	KERNELDUMP_ARCH_VERSION	KERNELDUMP_AARCH64_VERSION
 #define	EM_VALUE		EM_AARCH64
+#define	DUMP_DMAP_ONLY
+
 /* XXX: I suppose 20 should be enough. */
 #define	DUMP_FULL_MD_PA_NPAIRS	20
 #define	DUMP_FULL_NUM_AUX_HDRS	1

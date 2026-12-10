@@ -27,9 +27,11 @@
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/conf.h>
+#include <sys/cons.h>
 #include <sys/kernel.h>
 #include <sys/kerneldump.h>
 #include <sys/sysctl.h>
+#include <sys/watchdog.h>
 
 #include <vm/vm.h>
 #include <vm/vm_param.h>
@@ -207,4 +209,103 @@ dump_page_next(struct dump_page_iter *it, vm_paddr_t *pa)
 	*pa = trunc_page(it->ram[0]) +
 	    ptoa((vm_paddr_t)(it->bit - 1 - it->first));
 	return (true);
+}
+
+static u_int
+dump_max_pages(struct dumperinfo *di)
+{
+	return (MIN(di->maxiosize / PAGE_SIZE, MAXDUMPPGS));
+}
+
+/* Write whole pages within the device and mapping window limits. */
+int
+dump_write_buf(struct dumperinfo *di, void *buf, size_t size)
+{
+	char *p;
+	size_t len, limit;
+	int c, error;
+
+	limit = dump_max_pages(di) * PAGE_SIZE;
+	if (limit == 0 || (size & PAGE_MASK) != 0)
+		return (EINVAL);
+
+	for (p = buf; size != 0; p += len, size -= len) {
+		len = MIN(size, limit);
+#ifdef DUMP_WDOG_INTERVAL
+		if (dump_pb_written == 0 ||
+		    dump_pb_written + len == dump_pb_size ||
+		    dump_pb_written % DUMP_WDOG_INTERVAL + len >=
+		    DUMP_WDOG_INTERVAL)
+			wdog_kern_pat(WD_LASTVAL);
+#else
+		wdog_kern_pat(WD_LASTVAL);
+#endif
+
+		error = dump_append(di, p, len);
+		if (error != 0)
+			return (error);
+		dump_pb_update(len);
+
+		c = cncheckc();
+		if (c == 0x03)
+			return (ECANCELED);
+		if (c != -1)
+			printf(" (CTRL-C to abort) ");
+	}
+	return (0);
+}
+
+#ifdef DUMP_DMAP_ONLY
+/* Ports without a temporary mapping window only copy scattered batches. */
+void *
+dump_map_pages(const vm_paddr_t *pa, u_int count, bool contiguous)
+{
+	static char buf[MAXDUMPPGS * PAGE_SIZE] __aligned(PAGE_SIZE);
+	u_int i;
+
+	if (contiguous)
+		return (PHYS_TO_DMAP(pa[0]));
+
+	for (i = 0; i < count; i++)
+		memcpy(buf + i * PAGE_SIZE, PHYS_TO_DMAP(pa[i]), PAGE_SIZE);
+	return (buf);
+}
+#endif
+
+/* Keep the on-disk bitmap order even when a batch spans physical holes. */
+int
+dump_write_pages(struct dumperinfo *di, struct bitset *bits, long nbits,
+    const vm_paddr_t *ram)
+{
+	struct dump_page_iter it = {
+	    .ram = ram, .bits = bits, .nbits = nbits,
+	};
+	vm_paddr_t pa[MAXDUMPPGS];
+	void *buf;
+	u_int count, limit;
+	int error;
+	bool contiguous;
+
+	limit = dump_max_pages(di);
+	if (limit == 0)
+		return (EINVAL);
+
+	do {
+		contiguous = true;
+		for (count = 0; count < limit; count++) {
+			if (!dump_page_next(&it, &pa[count]))
+				break;
+			if (pa[count] != pa[0] + count * PAGE_SIZE)
+				contiguous = false;
+		}
+		if (count == 0)
+			break;
+
+		buf = dump_map_pages(pa, count, contiguous);
+		error = dump_write_buf(di, buf, count * PAGE_SIZE);
+		if (error != 0)
+			return (error);
+	} while (count == limit);
+
+	return (0);
 }

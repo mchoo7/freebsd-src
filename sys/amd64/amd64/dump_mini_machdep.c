@@ -28,17 +28,14 @@
 
 #include <sys/cdefs.h>
 #include "opt_pmap.h"
-#include "opt_watchdog.h"
 
 #include <sys/param.h>
 #include <sys/systm.h>
 #include <sys/conf.h>
-#include <sys/cons.h>
 #include <sys/kernel.h>
 #include <sys/kerneldump.h>
 #include <sys/msgbuf.h>
 #include <sys/sysctl.h>
-#include <sys/watchdog.h>
 #include <sys/vmmeter.h>
 #include <vm/vm.h>
 #include <vm/vm_param.h>
@@ -55,105 +52,11 @@
 CTASSERT(sizeof(struct kerneldumpheader) == 512);
 
 static struct kerneldumpheader kdh;
-
-/* Handle chunked writes. */
-static size_t fragsz;
-static void *dump_va;
-static size_t progress, dumpsize, wdog_next;
+static size_t dumpsize;
 
 static int dump_retry_count = 5;
 SYSCTL_INT(_machdep, OID_AUTO, dump_retry_count, CTLFLAG_RWTUN,
     &dump_retry_count, 0, "Number of times dump has to retry before bailing out");
-
-static int
-blk_flush(struct dumperinfo *di)
-{
-	int error;
-
-	if (fragsz == 0)
-		return (0);
-
-	error = dump_append(di, dump_va, fragsz);
-	fragsz = 0;
-	return (error);
-}
-
-/* Pat the watchdog approximately every 128MB of the dump. */
-#define	WDOG_DUMP_INTERVAL	(128 * 1024 * 1024)
-
-static int
-blk_write(struct dumperinfo *di, char *ptr, vm_paddr_t pa, size_t sz)
-{
-	size_t len;
-	int error, i, c;
-	u_int maxdumpsz;
-
-	maxdumpsz = min(di->maxiosize, MAXDUMPPGS * PAGE_SIZE);
-	if (maxdumpsz == 0)	/* seatbelt */
-		maxdumpsz = PAGE_SIZE;
-	error = 0;
-	if ((sz % PAGE_SIZE) != 0) {
-		printf("size not page aligned\n");
-		return (EINVAL);
-	}
-	if (ptr != NULL && pa != 0) {
-		printf("can't have both va and pa!\n");
-		return (EINVAL);
-	}
-	if ((((uintptr_t)pa) % PAGE_SIZE) != 0) {
-		printf("address not page aligned %p\n", ptr);
-		return (EINVAL);
-	}
-	if (ptr != NULL) {
-		/* If we're doing a virtual dump, flush any pre-existing pa pages */
-		error = blk_flush(di);
-		if (error)
-			return (error);
-	}
-	while (sz) {
-		len = maxdumpsz - fragsz;
-		if (len > sz)
-			len = sz;
-		progress -= len;
-
-		dump_pb_update(len);
-		if (progress <= wdog_next) {
-			wdog_kern_pat(WD_LASTVAL);
-			if (wdog_next > WDOG_DUMP_INTERVAL)
-				wdog_next -= WDOG_DUMP_INTERVAL;
-			else
-				wdog_next = 0;
-		}
-
-		if (ptr) {
-			error = dump_append(di, ptr, len);
-			if (error)
-				return (error);
-			ptr += len;
-			sz -= len;
-		} else {
-			for (i = 0; i < len; i += PAGE_SIZE)
-				dump_va = pmap_kenter_temporary(pa + i, (i + fragsz) >> PAGE_SHIFT);
-			fragsz += len;
-			pa += len;
-			sz -= len;
-			if (fragsz == maxdumpsz) {
-				error = blk_flush(di);
-				if (error)
-					return (error);
-			}
-		}
-
-		/* Check for user abort. */
-		c = cncheckc();
-		if (c == 0x03)
-			return (ECANCELED);
-		if (c != -1)
-			printf(" (CTRL-C to abort) ");
-	}
-
-	return (0);
-}
 
 /* A fake page table page, to avoid having to handle both 4K and 2M pages */
 static pd_entry_t fakepd[NPDEPG];
@@ -161,7 +64,6 @@ static pd_entry_t fakepd[NPDEPG];
 int
 dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
-	struct dump_page_iter it;
 	uint32_t pmapsize;
 	vm_offset_t va, kva_end;
 	int error;
@@ -192,7 +94,6 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	dumpsize += pages * PAGE_SIZE;
 	dumpsize += PAGE_SIZE;
 
-	wdog_next = progress = dumpsize;
 	dump_pb_init(dumpsize);
 
 	/* Initialize mdhdr */
@@ -220,12 +121,12 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	/* Dump my header */
 	bzero(&fakepd, sizeof(fakepd));
 	bcopy(&mdhdr, &fakepd, sizeof(mdhdr));
-	error = blk_write(di, (char *)&fakepd, 0, PAGE_SIZE);
+	error = dump_write_buf(di, fakepd, PAGE_SIZE);
 	if (error)
 		goto fail;
 
 	/* Dump msgbuf up front */
-	error = blk_write(di, mbp->msg_ptr, 0, round_page(mbp->msg_size));
+	error = dump_write_buf(di, mbp->msg_ptr, round_page(mbp->msg_size));
 	if (error)
 		goto fail;
 
@@ -234,12 +135,12 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	    "Large dump_avail not handled");
 	bzero(&fakepd, sizeof(fakepd));
 	memcpy(fakepd, dump_avail, sizeof(dump_avail));
-	error = blk_write(di, (char *)fakepd, 0, PAGE_SIZE);
+	error = dump_write_buf(di, fakepd, PAGE_SIZE);
 	if (error)
 		goto fail;
 
 	/* Dump bitmap */
-	error = blk_write(di, (char *)state->dump_bitset, 0,
+	error = dump_write_buf(di, state->dump_bitset,
 	    round_page(BITSET_SIZE(vm_page_dump_pages)));
 	if (error)
 		goto fail;
@@ -254,11 +155,7 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 
 		/* We always write a page, even if it is zero */
 		if ((pdpe & PG_V) == 0) {
-			error = blk_write(di, (char *)&fakepd, 0, PAGE_SIZE);
-			if (error)
-				goto fail;
-			/* flush, in case we reuse fakepd in the same block */
-			error = blk_flush(di);
+			error = dump_write_buf(di, fakepd, PAGE_SIZE);
 			if (error)
 				goto fail;
 			continue;
@@ -270,11 +167,7 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 			fakepd[0] = pdpe;
 			for (j = 1; j < NPDEPG; j++)
 				fakepd[j] = fakepd[j - 1] + NBPDR;
-			error = blk_write(di, (char *)&fakepd, 0, PAGE_SIZE);
-			if (error)
-				goto fail;
-			/* flush, in case we reuse fakepd in the same block */
-			error = blk_flush(di);
+			error = dump_write_buf(di, fakepd, PAGE_SIZE);
 			if (error)
 				goto fail;
 			bzero(fakepd, sizeof(fakepd));
@@ -284,31 +177,18 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 		pa = pdpe & PG_FRAME;
 		if (PHYS_IN_DMAP(pa) && vm_phys_is_dumpable(pa)) {
 			pd = PHYS_TO_DMAP(pa);
-			error = blk_write(di, (char *)pd, 0, PAGE_SIZE);
+			error = dump_write_buf(di, pd, PAGE_SIZE);
 		} else {
 			/* Malformed pa, write the zeroed fakepd. */
-			error = blk_write(di, (char *)&fakepd, 0, PAGE_SIZE);
+			error = dump_write_buf(di, fakepd, PAGE_SIZE);
 		}
 		if (error)
 			goto fail;
-		error = blk_flush(di);
-		if (error)
-			goto fail;
 	}
 
-	/* Dump memory chunks */
-	it = (struct dump_page_iter){
-	    .ram = dump_avail, .bits = state->dump_bitset,
-	    .nbits = vm_page_dump_pages,
-	};
-	while (dump_page_next(&it, &pa)) {
-		error = blk_write(di, 0, pa, PAGE_SIZE);
-		if (error)
-			goto fail;
-	}
-
-	error = blk_flush(di);
-	if (error)
+	error = dump_write_pages(di, state->dump_bitset, vm_page_dump_pages,
+	    dump_avail);
+	if (error != 0)
 		goto fail;
 
 	error = dump_finish(di, &kdh);
