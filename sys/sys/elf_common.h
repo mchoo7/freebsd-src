@@ -562,6 +562,9 @@ typedef struct {
 #define	PT_GNU_RELRO	0x6474e552
 #define	PT_DUMP_DELTA	0x6fb5d000	/* va->pa map for arm and amd64 kernel
 					   dumps */
+/* Selected physical memory with no kernel direct-map alias. */
+#define PT_FREEBSD_DUMP_PHYS    0x6fb5d001
+
 #define	PT_LOSUNW	0x6ffffffa
 #define	PT_SUNWBSS	0x6ffffffa	/* Sun Specific segment */
 #define	PT_SUNWSTACK	0x6ffffffb	/* describes the stack segment */
@@ -866,6 +869,11 @@ typedef struct {
 #define	NT_ARM_TLS	0x401	/* ARM TLS register */
 #define	NT_ARM_SVE	0x405	/* ARM SVE registers */
 #define	NT_ARM_ADDR_MASK	0x406	/* arm64 address mask (e.g. for TBI) */
+
+/* FreeBSD kernel ET_CORE notes (owner "FreeBSD"). */
+#define NT_FREEBSD_KERNEL_INFO		0x46424b01
+#define NT_FREEBSD_KERNEL_PCB		0x46424b02
+#define NT_FREEBSD_KERNEL_MSGBUF	0x46424b03
 
 /* FDO (freedesktop.org) note types. */
 #define	NT_FDO_PACKAGING_METADATA		0xcafe1a7e
