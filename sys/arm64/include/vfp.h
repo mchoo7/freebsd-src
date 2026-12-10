@@ -66,6 +66,7 @@ struct vfpstate {
 
 #ifdef _KERNEL
 struct pcb;
+struct svereg_header;
 struct thread;
 
 void	vfp_init_secondary(void);
@@ -82,6 +83,8 @@ void	vfp_save_state_savectx(struct pcb *);
 void	vfp_save_state_switch(struct thread *);
 void	vfp_to_sve_sync(struct thread *);
 void	sve_to_vfp_sync(struct thread *);
+void	sve_fill_regset_header(struct svereg_header *, const struct pcb *,
+	    size_t, uint16_t);
 
 size_t	sve_max_buf_size(void);
 size_t	sve_buf_size(struct thread *);
