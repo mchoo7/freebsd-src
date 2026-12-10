@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: BSD-2-Clause
  *
  * Copyright (c) 2002 Marcel Moolenaar
+ * Copyright (c) 2019 Leandro Lupori
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -52,3 +53,13 @@ dump_pmap_supported(void)
 	return (true);
 #endif
 }
+
+#if MINIDUMP_PAGE_TRACKING == 1
+uint32_t
+dump_select_pages_machdep(struct bitset *bits, vm_offset_t kva_end __unused)
+{
+
+	/* Build set of dumpable pages from kernel pmap */
+	return (dump_pmap_scan(bits));
+}
+#endif

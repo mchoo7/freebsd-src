@@ -38,7 +38,6 @@
 #include <vm/vm.h>
 #include <vm/vm_extern.h>
 #include <vm/vm_page.h>
-#include <vm/vm_phys.h>
 #include <vm/vm_dumpset.h>
 #include <vm/pmap.h>
 
@@ -195,6 +194,7 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	vm_paddr_t pa;
 	int error, retry_count;
 	uint32_t pmapsize;
+	size_t npages;
 	struct minidumphdr mdhdr;
 	struct msgbuf *mbp;
 
@@ -204,8 +204,7 @@ retry:
 	fragsz = 0;
 	DBG(total = dumptotal = 0;)
 
-	/* Build set of dumpable pages from kernel pmap */
-	pmapsize = dump_pmap_scan(state->dump_bitset);
+	npages = dump_select_pages(state->dump_bitset, 0, &pmapsize);
 	if (pmapsize % PAGE_SIZE != 0) {
 		printf("pmapsize not page aligned: 0x%x\n", pmapsize);
 		return (EINVAL);
@@ -218,13 +217,7 @@ retry:
 	dumpsize += round_page(sizeof(dump_avail));
 	dumpsize += round_page(BITSET_SIZE(vm_page_dump_pages));
 	dumpsize += pmapsize;
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
-		/* Clear out undumpable pages now if needed */
-		if (vm_phys_is_dumpable(pa))
-			dumpsize += PAGE_SIZE;
-		else
-			vm_page_dump_drop(state->dump_bitset, pa);
-	}
+	dumpsize += (uint64_t)npages * PAGE_SIZE;
 	dump_pb_init(dumpsize);
 
 	/* Initialize mdhdr */
