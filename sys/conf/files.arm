@@ -19,6 +19,7 @@ arm/arm/db_interface.c		optional	ddb
 arm/arm/db_trace.c		optional	ddb
 arm/arm/debug_monitor.c		optional	ddb | gdb
 arm/arm/disassem.c		optional	ddb
+arm/arm/dump_elf_machdep.c	standard
 arm/arm/dump_full_machdep.c		standard
 arm/arm/dump_machdep.c		standard
 arm/arm/dump_mini_machdep.c	standard
@@ -105,6 +106,7 @@ dev/usb/controller/dwc3/dwc3.c		optional	fdt dwc3
 dev/usb/controller/generic_xhci.c	optional	xhci
 dev/usb/controller/generic_xhci_fdt.c	optional	xhci fdt
 
+kern/dump_elf.c				standard
 kern/msi_if.m			optional	intrng
 kern/pic_if.m			optional	intrng
 kern/subr_busdma_bufalloc.c	standard
