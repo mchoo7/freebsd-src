@@ -40,6 +40,7 @@ void *dump_pmap_next(void *ctx, void *buf, u_long *nbytes);
 
 void dump_full_pa_init(void);
 void dump_full_unmap_chunk(vm_paddr_t, size_t, void *);
+const vm_paddr_t *dump_elf_ram(void);
 
 static inline struct dump_pa *
 dump_full_pa_next(struct dump_pa *p)
