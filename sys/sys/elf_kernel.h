@@ -45,4 +45,16 @@ struct freebsd_kernel_pcb {
 	uint64_t	valid;
 };
 
+/* On amd64, valid describes these fields. PRSTATUS holds eight PCB GPRs. */
+struct freebsd_kernel_pcb_amd64 {
+	struct freebsd_kernel_pcb hdr;
+	uint64_t	cr0, cr2, cr3, cr4;
+	uint64_t	dr0, dr1, dr2, dr3, dr6, dr7;
+	uint64_t	fsbase, gsbase, kgsbase;
+	uint64_t	efer, star, lstar, cstar, sfmask;
+	uint64_t	gdtbase, gdtlimit, ldt, tr, idtbase, idtlimit;
+	uint64_t	fred_rsp0, fred_rsp1, fred_rsp2, fred_rsp3;
+	uint64_t	fred_stklvls, fred_config;
+};
+
 #endif /* _SYS_ELF_KERNEL_H_ */
