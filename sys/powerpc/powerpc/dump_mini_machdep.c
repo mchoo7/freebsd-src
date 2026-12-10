@@ -276,7 +276,7 @@ retry:
 	dump_total("dump_avail", round_page(sizeof(dump_avail)));
 
 	/* Dump bitmap */
-	error = blk_write(di, (char *)vm_page_dump, 0,
+	error = blk_write(di, (char *)state->dump_bitset, 0,
 	    round_page(BITSET_SIZE(vm_page_dump_pages)));
 	if (error)
 		goto fail;
