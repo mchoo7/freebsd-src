@@ -502,34 +502,60 @@ sve_to_vfp_sync(struct thread *td)
 	pcb->pcb_fpusaved->vfp_fpcr = fpxr[1];
 }
 
-static void
-vfp_save_state_common(struct thread *td, struct pcb *pcb, bool full_save)
-{
-	uint32_t cpacr;
-	bool save_sve;
+enum vfp_save_mode {
+	VFP_SAVE_SWITCH,
+	VFP_SAVE_FULL,
+	VFP_SAVE_SAVECTX,
+};
 
-	save_sve = false;
+static void
+vfp_save_state_common(struct thread *td, struct pcb *dst,
+    enum vfp_save_mode mode)
+{
+	struct pcb *owner;
+	uint32_t cpacr;
+	bool save_sve, snapshot;
 
 	critical_enter();
+	owner = td->td_pcb;
+	snapshot = mode == VFP_SAVE_SAVECTX;
+	if (snapshot) {
+		dst->pcb_fpflags = 0;
+		dst->pcb_fpusaved = &dst->pcb_fpustate;
+		dst->pcb_svesaved = NULL;
+		dst->pcb_sve_len = 0;
+	}
+
 	/*
 	 * Only store the registers if the VFP is enabled,
-	 * i.e. return if we are trapping on FP access.
+	 * and the thread owns the hardware state.
 	 */
 	cpacr = READ_SPECIALREG(cpacr_el1);
-	if ((cpacr & CPACR_FPEN_MASK) != CPACR_FPEN_TRAP_NONE)
+	if ((cpacr & CPACR_FPEN_MASK) != CPACR_FPEN_TRAP_NONE ||
+	    (snapshot && PCPU_GET(fpcurthread) != td)) {
+		/* A thread can be running before its lazy FP restore traps. */
+		if (snapshot &&
+		    (owner->pcb_fpflags & (PCB_FP_STARTED | PCB_FP_NOSAVE)) ==
+		    PCB_FP_STARTED && owner->pcb_fpusaved != NULL) {
+			dst->pcb_fpustate = *owner->pcb_fpusaved;
+			dst->pcb_fpflags = owner->pcb_fpflags;
+			dst->pcb_svesaved = owner->pcb_svesaved;
+			dst->pcb_sve_len = owner->pcb_sve_len;
+		}
 		goto done;
+	}
 
 	KASSERT(PCPU_GET(fpcurthread) == td,
 	    ("Storing an invalid VFP state"));
 
-	/*
-	 * Also save the SVE state. As SVE depends on the VFP being
-	 * enabled we can rely on only needing to check this when
-	 * the VFP unit has been enabled.
-	 */
-	if ((cpacr & CPACR_ZEN_MASK) == CPACR_ZEN_TRAP_NONE) {
+	if ((cpacr & CPACR_ZEN_MASK) != CPACR_ZEN_TRAP_NONE) {
+		save_sve = false;
+	} else if (snapshot) {
+		save_sve = (owner->pcb_fpflags & PCB_FP_SVEVALID) != 0 &&
+		    owner->pcb_svesaved != NULL;
+	} else {
 		/* If SVE is enabled it should be valid */
-		MPASS((pcb->pcb_fpflags & PCB_FP_SVEVALID) != 0);
+		MPASS((owner->pcb_fpflags & PCB_FP_SVEVALID) != 0);
 
 		/*
 		 * If we are switching while in a system call skip saving
@@ -539,24 +565,37 @@ vfp_save_state_common(struct thread *td, struct pcb *pcb, bool full_save)
 		 * SVE for all system calls and trap the next use of them.
 		 * As an optimisation only disable SVE on context switch.
 		 */
-		if (td->td_frame == NULL ||
+		save_sve = td->td_frame == NULL ||
 		    (ESR_ELx_EXCEPTION(td->td_frame->tf_esr) != EXCP_SVC64 &&
-		    td->td_sa.code != (u_int)-1))
-			save_sve = true;
+		    td->td_sa.code != (u_int)-1);
 	}
 
 	if (save_sve) {
-		KASSERT(pcb->pcb_svesaved != NULL,
+		KASSERT(owner->pcb_svesaved != NULL,
 		    ("Storing to a NULL SVE state"));
-		sve_store(pcb->pcb_svesaved, pcb->pcb_sve_len);
-		if (full_save)
+		sve_store(owner->pcb_svesaved, owner->pcb_sve_len);
+		if (mode == VFP_SAVE_FULL)
 			sve_to_vfp_sync(td);
-	} else {
-		pcb->pcb_fpflags &= ~PCB_FP_SVEVALID;
-		vfp_store(pcb->pcb_fpusaved);
+	} else
+		dst->pcb_fpflags &= ~PCB_FP_SVEVALID;
+
+	if (!save_sve || snapshot)
+		vfp_store(dst->pcb_fpusaved);
+
+	if (snapshot) {
+		dst->pcb_fpflags = PCB_FP_STARTED;
+		if (save_sve) {
+			/* Reuse the stopped thread's SVE save area. */
+			dst->pcb_svesaved = owner->pcb_svesaved;
+			dst->pcb_sve_len = owner->pcb_sve_len;
+			dst->pcb_fpflags |= PCB_FP_SVEVALID;
+		}
 	}
+
 	dsb(ish);
-	vfp_disable();
+	/* A stopped CPU may resume after a requested dump. */
+	if (!snapshot)
+		vfp_disable();
 
 done:
 	critical_exit();
@@ -569,24 +608,14 @@ vfp_save_state(struct thread *td, struct pcb *pcb)
 	KASSERT(pcb != NULL, ("NULL vfp pcb"));
 	KASSERT(td->td_pcb == pcb, ("Invalid vfp pcb"));
 
-	vfp_save_state_common(td, pcb, true);
+	vfp_save_state_common(td, pcb, VFP_SAVE_FULL);
 }
 
 void
 vfp_save_state_savectx(struct pcb *pcb)
 {
-	/*
-	 * savectx() will be called on panic with dumppcb as an argument,
-	 * dumppcb either has no pcb_fpusaved set or it was previously set
-	 * to its own fpu state.
-	 *
-	 * In both cases we can set it here to the pcb fpu state.
-	 */
-	MPASS(pcb->pcb_fpusaved == NULL ||
-	    pcb->pcb_fpusaved == &pcb->pcb_fpustate);
-	pcb->pcb_fpusaved = &pcb->pcb_fpustate;
 
-	vfp_save_state_common(curthread, pcb, true);
+	vfp_save_state_common(curthread, pcb, VFP_SAVE_SAVECTX);
 }
 
 void
@@ -594,7 +623,7 @@ vfp_save_state_switch(struct thread *td)
 {
 	KASSERT(td != NULL, ("NULL vfp thread"));
 
-	vfp_save_state_common(td, td->td_pcb, false);
+	vfp_save_state_common(td, td->td_pcb, VFP_SAVE_SWITCH);
 }
 
 /*
@@ -922,6 +951,19 @@ sve_init(const void *dummy __unused)
 }
 SYSINIT(sve, SI_SUB_SMP, SI_ORDER_ANY, sve_init, NULL);
 
+void
+sve_fill_regset_header(struct svereg_header *header, const struct pcb *pcb,
+    size_t buf_size, uint16_t flags)
+{
+	*header = (struct svereg_header){
+		.sve_size = sizeof(*header) + buf_size,
+		.sve_maxsize = sizeof(*header) + sve_max_buf_size(),
+		.sve_vec_len = pcb->pcb_sve_len,
+		.sve_max_vec_len = sve_max_vector_len,
+		.sve_flags = flags,
+	};
+}
+
 static bool
 get_arm64_sve(struct regset *rs, struct thread *td, void *buf,
     size_t *sizep)
@@ -958,14 +1000,7 @@ get_arm64_sve(struct regset *rs, struct thread *td, void *buf,
 		    ("%s: invalid size", __func__));
 
 		header = buf;
-		memset(header, 0, sizeof(*header));
-
-		header->sve_size = sizeof(struct svereg_header) + buf_size;
-		header->sve_maxsize = sizeof(struct svereg_header) +
-		    sve_max_buf_size();
-		header->sve_vec_len = pcb->pcb_sve_len;
-		header->sve_max_vec_len = sve_max_vector_len;
-		header->sve_flags = sve_flags;
+		sve_fill_regset_header(header, pcb, buf_size, sve_flags);
 
 		if ((sve_flags & SVEREG_FLAG_REGS_MASK) == SVEREG_FLAG_FP) {
 			struct fpreg *fpregs;
