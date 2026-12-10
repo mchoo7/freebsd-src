@@ -3,6 +3,7 @@
 ## Kernel
 ##
 
+kern/dump_elf.c				standard
 kern/msi_if.m					optional intrng
 kern/pic_if.m					optional intrng
 kern/subr_devmap.c				standard
@@ -46,6 +47,7 @@ arm64/arm64/db_interface.c			optional ddb
 arm64/arm64/db_trace.c				optional ddb
 arm64/arm64/debug_monitor.c			standard
 arm64/arm64/disassem.c				optional ddb
+arm64/arm64/dump_elf_machdep.c			standard
 arm64/arm64/dump_full_machdep.c			standard
 arm64/arm64/dump_machdep.c			standard
 arm64/arm64/dump_mini_machdep.c			standard
