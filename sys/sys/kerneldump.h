@@ -165,6 +165,10 @@ struct dump_page_iter {
 };
 
 bool dump_page_next(struct dump_page_iter *, vm_paddr_t *);
+int dump_write_buf(struct dumperinfo *, void *, size_t);
+int dump_write_pages(struct dumperinfo *, struct bitset *, long,
+    const vm_paddr_t *);
+void *dump_map_pages(const vm_paddr_t *, u_int, bool);
 
 void dump_pb_init(uint64_t);
 void dump_pb_update(size_t);

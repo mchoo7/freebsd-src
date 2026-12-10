@@ -65,3 +65,21 @@ dump_select_pages_machdep(struct bitset *bits, vm_offset_t kva_end __unused)
 	return (dump_pmap_scan(bits));
 }
 #endif
+
+void *
+dump_map_pages(const vm_paddr_t *pa, u_int count, bool contiguous)
+{
+	vm_offset_t va;
+	u_int i;
+
+	if (contiguous && hw_direct_map &&
+	    pa[count - 1] <= DMAP_MAX_ADDRESS - DMAP_BASE_ADDRESS)
+		return ((void *)(uintptr_t)(DMAP_BASE_ADDRESS + pa[0]));
+
+	for (i = 0; i < count; i++) {
+		va = (vm_offset_t)crashdumpmap + i * PAGE_SIZE;
+		pmap_kremove(va);
+		pmap_kenter(va, pa[i]);
+	}
+	return (crashdumpmap);
+}
