@@ -161,6 +161,7 @@ static pd_entry_t fakepd[NPDEPG];
 int
 dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
+	struct dump_page_iter it;
 	uint32_t pmapsize;
 	vm_offset_t va, kva_end;
 	int error;
@@ -296,7 +297,11 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	}
 
 	/* Dump memory chunks */
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
+	it = (struct dump_page_iter){
+	    .ram = dump_avail, .bits = state->dump_bitset,
+	    .nbits = vm_page_dump_pages,
+	};
+	while (dump_page_next(&it, &pa)) {
 		error = blk_write(di, 0, pa, PAGE_SIZE);
 		if (error)
 			goto fail;

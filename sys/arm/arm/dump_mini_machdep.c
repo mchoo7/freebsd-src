@@ -150,12 +150,14 @@ CTASSERT(sizeof(dumpbuf) % sizeof(pt2_entry_t) == 0);
 int
 dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
+	struct dump_page_iter it;
 	size_t npages;
 	struct minidumphdr mdhdr;
 	struct msgbuf *mbp;
 	uint64_t dumpsize, *dump_avail_buf;
 	uint32_t ptesize;
-	uint32_t pa, prev_pa = 0, count = 0;
+	vm_paddr_t pa;
+	uint32_t prev_pa = 0, count = 0;
 	vm_offset_t va, kva_end;
 	int error, i;
 	char *addr;
@@ -262,7 +264,11 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	}
 
 	/* Dump memory chunks */
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
+	it = (struct dump_page_iter){
+	    .ram = dump_avail, .bits = state->dump_bitset,
+	    .nbits = vm_page_dump_pages,
+	};
+	while (dump_page_next(&it, &pa)) {
 		if (!count) {
 			prev_pa = pa;
 			count++;
