@@ -239,9 +239,12 @@ variables can be used to modify or monitor the behavior of crash dumps:
 Set the type of kernel crash dump.
 Possible values are
 .Ql full
-for a full crash dump or
+for a full crash dump,
 .Ql mini
-for a minidump.
+for a minidump, or
+.Ql elf
+for an ELF kernel core containing selected kernel memory and thread
+registers.
 The default is
 .Ql mini
 on systems that support minidumps, or
