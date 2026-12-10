@@ -33,6 +33,9 @@
 
 #include <vm/vm.h>
 #include <vm/vm_param.h>
+#include <vm/pmap.h>
+#include <vm/vm_dumpset.h>
+#include <vm/vm_phys.h>
 
 #include <machine/dump.h>
 
@@ -109,6 +112,42 @@ dump(struct dumperinfo *di)
 		return (EINVAL);
 	}
 }
+
+#if MINIDUMP_PAGE_TRACKING == 1
+/*
+ * Populate the dump bitmap and return the number of eligible pages.
+ * The caller can also request the size of the minidump page-table image.
+ */
+size_t
+dump_select_pages(struct bitset *bits, vm_offset_t kva_end, uint32_t *pmap_size)
+{
+	vm_paddr_t pa;
+	size_t npages;
+	uint32_t pmapsize;
+	bool in_range;
+
+	pmapsize = dump_select_pages_machdep(bits, kva_end);
+	if (pmap_size != NULL)
+		*pmap_size = pmapsize;
+
+	npages = 0;
+	VM_PAGE_DUMP_FOREACH(bits, pa) {
+		/* The bitmap already restricts the walk to dump_avail. */
+#if defined(PHYS_IN_DMAP_RANGE)
+		in_range = PHYS_IN_DMAP_RANGE(pa);
+#elif defined(PHYS_IN_DMAP)
+		in_range = PHYS_IN_DMAP(pa);
+#else
+		in_range = true;
+#endif
+		if (in_range && vm_phys_is_dumpable(pa))
+			npages++;
+		else
+			vm_page_dump_drop(bits, pa);
+	}
+	return (npages);
+}
+#endif
 
 /* Dump progress bar. */
 static uint64_t dump_pb_size;

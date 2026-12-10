@@ -150,6 +150,7 @@ CTASSERT(sizeof(dumpbuf) % sizeof(pt2_entry_t) == 0);
 int
 dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
+	size_t npages;
 	struct minidumphdr mdhdr;
 	struct msgbuf *mbp;
 	uint64_t dumpsize, *dump_avail_buf;
@@ -173,17 +174,7 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	/* Snapshot the KVA upper bound in case it grows. */
 	kva_end = kernel_vm_end;
 
-	/*
-	 * Walk the kernel page table pages, setting the active entries in the
-	 * dump bitmap.
-	 */
-	ptesize = 0;
-	for (va = KERNBASE; va < kva_end; va += PAGE_SIZE) {
-		pa = pmap_dump_kextract(va, NULL);
-		if (pa != 0 && vm_phys_is_dumpable(pa))
-			vm_page_dump_add(state->dump_bitset, pa);
-		ptesize += sizeof(pt2_entry_t);
-	}
+	npages = dump_select_pages(state->dump_bitset, kva_end, &ptesize);
 
 	/* Calculate dump size. */
 	mbp = state->msgbufp;
@@ -191,13 +182,7 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	dumpsize += round_page(mbp->msg_size);
 	dumpsize += round_page(nitems(dump_avail) * sizeof(uint64_t));
 	dumpsize += round_page(BITSET_SIZE(vm_page_dump_pages));
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
-		/* Clear out undumpable pages now if needed */
-		if (vm_phys_is_dumpable(pa))
-			dumpsize += PAGE_SIZE;
-		else
-			vm_page_dump_drop(state->dump_bitset, pa);
-	}
+	dumpsize += (uint64_t)npages * PAGE_SIZE;
 	dumpsize += PAGE_SIZE;
 
 	dump_pb_init(dumpsize);

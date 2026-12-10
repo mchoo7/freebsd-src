@@ -164,10 +164,11 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	uint32_t pmapsize;
 	vm_offset_t va, kva_end;
 	int error;
-	uint64_t *pml4, *pdp, *pd, *pt, pa;
-	uint64_t pdpe, pde, pte;
-	int ii, j, k, n;
+	uint64_t *pml4, *pdp, *pd, pa;
+	uint64_t pdpe;
+	int ii, j;
 	int retry_count;
+	size_t pages;
 	struct minidumphdr mdhdr;
 	struct msgbuf *mbp;
 
@@ -178,80 +179,8 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	/* Snapshot the KVA upper bound in case it grows. */
 	kva_end = MAX(KERNBASE + nkpt * NBPDR, kernel_vm_end);
 
-	/*
-	 * Walk the kernel page table pages, setting the active entries in the
-	 * dump bitmap.
-	 *
-	 * NB: for a live dump, we may be racing with updates to the page
-	 * tables, so care must be taken to read each entry only once.
-	 */
-	pmapsize = 0;
-	for (va = kva_layout.km_low; va < kva_end; ) {
-		/*
-		 * We always write a page, even if it is zero. Each
-		 * page written corresponds to 1GB of space
-		 */
-		pmapsize += PAGE_SIZE;
-		ii = pmap_pml4e_index(va);
-		pml4 = PHYS_TO_DMAP(KPML4phys);
-		pdp = PHYS_TO_DMAP(pml4[ii] & PG_FRAME);
-		pdpe = atomic_load_64(&pdp[pmap_pdpe_index(va)]);
-		if ((pdpe & PG_V) == 0) {
-			va += NBPDP;
-			continue;
-		}
-
-		/*
-		 * 1GB page is represented as 512 2MB pages in a dump.
-		 */
-		if ((pdpe & PG_PS) != 0) {
-			va += NBPDP;
-			pa = pdpe & PG_PS_FRAME;
-			for (n = 0; n < NPDEPG * NPTEPG; n++) {
-				if (vm_phys_is_dumpable(pa))
-					vm_page_dump_add(state->dump_bitset,
-					    pa);
-				pa += PAGE_SIZE;
-			}
-			continue;
-		}
-
-		pd = PHYS_TO_DMAP(pdpe & PG_FRAME);
-		for (n = 0; n < NPDEPG; n++, va += NBPDR) {
-			pde = atomic_load_64(&pd[pmap_pde_index(va)]);
-
-			if ((pde & PG_V) == 0)
-				continue;
-
-			if ((pde & PG_PS) != 0) {
-				/* This is an entire 2M page. */
-				pa = pde & PG_PS_FRAME;
-				for (k = 0; k < NPTEPG; k++) {
-					if (vm_phys_is_dumpable(pa))
-						vm_page_dump_add(
-						    state->dump_bitset, pa);
-					pa += PAGE_SIZE;
-				}
-				continue;
-			}
-
-			pa = pde & PG_FRAME;
-			/* set bit for this PTE page */
-			if (vm_phys_is_dumpable(pa))
-				vm_page_dump_add(state->dump_bitset, pa);
-			/* and for each valid page in this 2MB block */
-			pt = PHYS_TO_DMAP(pde & PG_FRAME);
-			for (k = 0; k < NPTEPG; k++) {
-				pte = atomic_load_64(&pt[k]);
-				if ((pte & PG_V) == 0)
-					continue;
-				pa = pte & PG_FRAME;
-				if (PHYS_IN_DMAP(pa) && vm_phys_is_dumpable(pa))
-					vm_page_dump_add(state->dump_bitset,
-					    pa);
-			}
-		}
-	}
+	pages = dump_select_pages(state->dump_bitset, kva_end,
+	    &pmapsize);
 
 	/* Calculate dump size. */
 	mbp = state->msgbufp;
@@ -259,14 +188,7 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 	dumpsize += round_page(mbp->msg_size);
 	dumpsize += round_page(sizeof(dump_avail));
 	dumpsize += round_page(BITSET_SIZE(vm_page_dump_pages));
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
-		/* Clear out undumpable pages now if needed */
-		if (PHYS_IN_DMAP(pa) && vm_phys_is_dumpable(pa)) {
-			dumpsize += PAGE_SIZE;
-		} else {
-			vm_page_dump_drop(state->dump_bitset, pa);
-		}
-	}
+	dumpsize += pages * PAGE_SIZE;
 	dumpsize += PAGE_SIZE;
 
 	wdog_next = progress = dumpsize;

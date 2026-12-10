@@ -154,7 +154,8 @@ int
 dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 {
 	pd_entry_t *l1, *l2, l2e;
-	pt_entry_t *l3, l3e;
+	pt_entry_t *l3;
+	size_t npages;
 	struct minidumphdr mdhdr;
 	struct msgbuf *mbp;
 	uint32_t pmapsize;
@@ -168,48 +169,11 @@ dump_mini_machdep(struct dumperinfo *di, const struct minidumpstate *state)
 retry:
 	retry_count++;
 	error = 0;
-	pmapsize = 0;
 
 	/* Snapshot the KVA upper bound in case it grows. */
 	kva_max = kernel_vm_end;
 
-	/*
-	 * Walk the kernel page table pages, setting the active entries in the
-	 * dump bitmap.
-	 *
-	 * NB: for a live dump, we may be racing with updates to the page
-	 * tables, so care must be taken to read each entry only once.
-	 */
-	for (va = VM_MIN_KERNEL_ADDRESS; va < kva_max; va += L2_SIZE) {
-		pmapsize += PAGE_SIZE;
-		if (!pmap_get_tables(pmap_kernel(), va, &l1, &l2, &l3))
-			continue;
-
-		/* We should always be using the l2 table for kvm */
-		if (l2 == NULL)
-			continue;
-
-		/* l2 may be a superpage */
-		l2e = atomic_load_64(l2);
-		if ((l2e & PTE_RWX) != 0) {
-			pa = (l2e >> PTE_PPN1_S) << L2_SHIFT;
-			for (i = 0; i < Ln_ENTRIES; i++, pa += PAGE_SIZE) {
-				if (vm_phys_is_dumpable(pa))
-					vm_page_dump_add(state->dump_bitset,
-					    pa);
-			}
-		} else {
-			for (i = 0; i < Ln_ENTRIES; i++) {
-				l3e = atomic_load_64(&l3[i]);
-				if ((l3e & PTE_V) == 0)
-					continue;
-				pa = (l3e >> PTE_PPN0_S) * PAGE_SIZE;
-				if (PHYS_IN_DMAP(pa) && vm_phys_is_dumpable(pa))
-					vm_page_dump_add(state->dump_bitset,
-					    pa);
-			}
-		}
-	}
+	npages = dump_select_pages(state->dump_bitset, kva_max, &pmapsize);
 
 	/* Calculate dump size */
 	mbp = state->msgbufp;
@@ -217,13 +181,7 @@ retry:
 	dumpsize += round_page(mbp->msg_size);
 	dumpsize += round_page(sizeof(dump_avail));
 	dumpsize += round_page(BITSET_SIZE(vm_page_dump_pages));
-	VM_PAGE_DUMP_FOREACH(state->dump_bitset, pa) {
-		/* Clear out undumpable pages now if needed */
-		if (PHYS_IN_DMAP(pa) && vm_phys_is_dumpable(pa))
-			dumpsize += PAGE_SIZE;
-		else
-			vm_page_dump_drop(state->dump_bitset, pa);
-	}
+	dumpsize += (uint64_t)npages * PAGE_SIZE;
 	dumpsize += PAGE_SIZE;
 
 	dump_pb_init(dumpsize);

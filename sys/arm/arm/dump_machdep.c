@@ -29,10 +29,40 @@
  * from: FreeBSD: src/sys/i386/i386/minidump_machdep.c,v 1.6 2008/08/17 23:27:27
  */
 
+#include <sys/param.h>
+#include <sys/systm.h>
 #include <sys/kerneldump.h>
+
+#include <vm/vm.h>
+#include <vm/vm_param.h>
+#include <vm/pmap.h>
+#include <vm/vm_dumpset.h>
+#include <vm/vm_phys.h>
 
 bool
 dump_pmap_supported(void)
 {
 	return (true);
+}
+
+uint32_t
+dump_select_pages_machdep(struct bitset *bits, vm_offset_t kva_end)
+{
+	vm_offset_t va;
+	vm_paddr_t pa;
+	uint32_t ptesize;
+
+	/*
+	 * Walk the kernel page table pages, setting the active entries in the
+	 * dump bitmap.
+	 */
+	ptesize = 0;
+	for (va = KERNBASE; va < kva_end; va += PAGE_SIZE) {
+		pa = pmap_dump_kextract(va, NULL);
+		if (pa != 0 && vm_phys_is_dumpable(pa))
+			vm_page_dump_add(bits, pa);
+		ptesize += sizeof(pt2_entry_t);
+	}
+
+	return (ptesize);
 }
