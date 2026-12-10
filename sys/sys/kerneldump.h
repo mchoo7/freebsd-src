@@ -144,6 +144,7 @@ int dump(struct dumperinfo *);
 enum dump_format {
 	DUMP_FULL,
 	DUMP_MINI,
+	DUMP_ELF,
 };
 extern int dump_format;
 bool dump_pmap_supported(void);
@@ -179,6 +180,35 @@ typedef void (*livedump_finish_fn)(void *arg);
 EVENTHANDLER_DECLARE(livedumper_start, livedump_start_fn);
 EVENTHANDLER_DECLARE(livedumper_dump, livedump_dump_fn);
 EVENTHANDLER_DECLARE(livedumper_finish, livedump_finish_fn);
+
+/* ELF dump */
+struct dump_elf_stream;
+struct freebsd_kernel_pcb;
+struct pcb;
+struct reg;
+
+int dump_elf(struct dumperinfo *);
+extern lwpid_t dump_panictid;
+
+/* Machine-dependent hooks. */
+void dump_elf_machdep(struct bitset *);
+size_t dump_elf_mapping(vm_offset_t, vm_paddr_t *, int *);
+void *dump_elf_map_chunk(vm_paddr_t, size_t);
+void dump_elf_thread(struct dump_elf_stream *, struct thread *, struct pcb *,
+    struct freebsd_kernel_pcb *);
+const vm_paddr_t *dump_elf_ram(void);
+
+/* Register VA ranges, or (first VA, first PA, exclusive last PA). */
+void dump_elf_range(uint64_t, uint64_t);
+void dump_elf_dmap(uint64_t, uint64_t, uint64_t);
+void dump_elf_select(vm_paddr_t);
+
+void dump_elf_thread_header(struct dump_elf_stream *, struct thread *,
+    const struct reg *, const void *, size_t);
+void dump_elf_note(struct dump_elf_stream *, uint32_t, const void *, uint32_t);
+void dump_elf_note_parts(struct dump_elf_stream *, uint32_t, const void *,
+    uint32_t, const void *, uint32_t);
+bool dump_elf_writing(const struct dump_elf_stream *);
 
 #endif
 

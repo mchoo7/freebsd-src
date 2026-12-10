@@ -437,7 +437,7 @@ link_elf_link_common_finish(linker_file_t lf)
 extern vm_offset_t __startkernel, __endkernel;
 #endif
 
-static unsigned long kern_relbase = KERNBASE;
+unsigned long kern_relbase = KERNBASE;
 
 SYSCTL_ULONG(_kern, OID_AUTO, base_address, CTLFLAG_RD,
 	SYSCTL_NULL_ULONG_PTR, KERNBASE, "Kernel base address");

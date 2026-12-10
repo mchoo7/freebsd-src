@@ -37,7 +37,8 @@
 #include <vm/vm_dumpset.h>
 #include <vm/vm_phys.h>
 
-#include <machine/dump.h>
+/* The ELF writer is linked with its machine-dependent hooks. */
+extern __typeof(dump_elf) dump_elf __weak_symbol;
 
 int dump_format = DUMP_FULL;
 
@@ -56,6 +57,11 @@ set_format(int format)
 {
 	if (format == DUMP_MINI && !dump_pmap_supported())
 		return (EOPNOTSUPP);
+
+	if (format == DUMP_ELF &&
+	    (dump_elf == NULL || !dump_pmap_supported()))
+		return (EOPNOTSUPP);
+
 	dump_format = format;
 	return (0);
 }
@@ -83,8 +89,11 @@ sysctl_dump_format(SYSCTL_HANDLER_ARGS)
 	char format[16];
 	int error;
 
-	strlcpy(format, dump_format == DUMP_MINI ? "mini" : "full",
-	    sizeof(format));
+	static const char * const names[] = {
+		[DUMP_FULL] = "full", [DUMP_MINI] = "mini", [DUMP_ELF] = "elf",
+	};
+
+	strlcpy(format, names[dump_format], sizeof(format));
 	error = sysctl_handle_string(oidp, format, sizeof(format), req);
 	if (error != 0 || req->newptr == NULL)
 		return (error);
@@ -93,12 +102,13 @@ sysctl_dump_format(SYSCTL_HANDLER_ARGS)
 		return (set_format(DUMP_FULL));
 	else if (strcmp(format, "mini") == 0)
 		return (set_format(DUMP_MINI));
-	else
-		return (EINVAL);
+	else if (strcmp(format, "elf") == 0)
+		return (set_format(DUMP_ELF));
+	return (EINVAL);
 }
 SYSCTL_PROC(_debug_dump, OID_AUTO, format,
     CTLTYPE_STRING | CTLFLAG_RWTUN | CTLFLAG_MPSAFE, NULL, 0,
-    sysctl_dump_format, "A", "Kernel crash dump format (full or mini)");
+    sysctl_dump_format, "A", "Kernel crash dump format (full, mini or elf)");
 
 int
 dump(struct dumperinfo *di)
@@ -108,6 +118,10 @@ dump(struct dumperinfo *di)
 		return (dump_full(di));
 	case DUMP_MINI:
 		return (dump_mini(di, false));
+	case DUMP_ELF:
+		if (dump_elf == NULL)
+			return (EOPNOTSUPP);
+		return (dump_elf(di));
 	default:
 		return (EINVAL);
 	}
