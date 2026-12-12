@@ -37,9 +37,6 @@
 #include <vm/vm_dumpset.h>
 #include <vm/vm_phys.h>
 
-/* The ELF writer is linked with its machine-dependent hooks. */
-extern __typeof(dump_elf) dump_elf __weak_symbol;
-
 int dump_format = DUMP_FULL;
 
 static void
@@ -56,10 +53,6 @@ static int
 set_format(int format)
 {
 	if (format == DUMP_MINI && !dump_pmap_supported())
-		return (EOPNOTSUPP);
-
-	if (format == DUMP_ELF &&
-	    (dump_elf == NULL || !dump_pmap_supported()))
 		return (EOPNOTSUPP);
 
 	dump_format = format;
@@ -119,8 +112,6 @@ dump(struct dumperinfo *di)
 	case DUMP_MINI:
 		return (dump_mini(di, false));
 	case DUMP_ELF:
-		if (dump_elf == NULL)
-			return (EOPNOTSUPP);
 		return (dump_elf(di));
 	default:
 		return (EINVAL);
