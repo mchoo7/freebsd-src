@@ -262,7 +262,6 @@ dev/tsec/if_tsec_fdt.c		optional	tsec
 dev/uart/uart_cpu_powerpc.c	optional	uart
 dev/usb/controller/ehci_fsl.c	optional	ehci mpc85xx
 dev/vt/hw/ofwfb/ofwfb.c		optional	vt aim
-kern/dump_elf.c				standard
 kern/subr_atomic64.c		optional	powerpc
 kern/subr_dummy_vdso_tc.c	standard
 kern/subr_sfbuf.c		standard

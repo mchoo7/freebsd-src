@@ -3,7 +3,6 @@
 ## Kernel
 ##
 
-kern/dump_elf.c				standard
 kern/msi_if.m					optional intrng
 kern/pic_if.m					optional intrng
 kern/subr_devmap.c				standard

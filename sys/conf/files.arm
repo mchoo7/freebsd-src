@@ -106,7 +106,6 @@ dev/usb/controller/dwc3/dwc3.c		optional	fdt dwc3
 dev/usb/controller/generic_xhci.c	optional	xhci
 dev/usb/controller/generic_xhci_fdt.c	optional	xhci fdt
 
-kern/dump_elf.c				standard
 kern/msi_if.m			optional	intrng
 kern/pic_if.m			optional	intrng
 kern/subr_busdma_bufalloc.c	standard

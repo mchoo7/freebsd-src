@@ -150,6 +150,7 @@ int dump(struct dumperinfo *);
 enum dump_format {
 	DUMP_FULL,
 	DUMP_MINI,
+	DUMP_ELF,
 };
 extern int dump_format;
 bool dump_pmap_supported(void);
