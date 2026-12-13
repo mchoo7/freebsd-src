@@ -245,6 +245,12 @@ vm_emulation_cleanup() {
 }
 
 vm_extra_pkg_rmcache() {
+	# Avoid bootstrapping pkg just to clean a package-free image.
+	if [ -n "${NOPKGBASE}" ] &&
+	    [ ! -f "${DESTDIR}/var/db/pkg/local.sqlite" ]; then
+		return 0
+	fi
+
 	${PKG_CMD} \
 	    -o ASSUME_ALWAYS_YES=yes \
 	    -o INSTALL_AS_USER=yes \
